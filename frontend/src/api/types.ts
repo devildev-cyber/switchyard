@@ -323,6 +323,8 @@ export interface PassengerArrivalDelay {
 export interface PathOption {
   elements: (CallElement | SectionElement)[];
   current: boolean;
+  /** Passenger stops on the way, kept at their stations */
+  stops: string[];
   sections: number;
   minimum_running_s: number;
   available_s: number;

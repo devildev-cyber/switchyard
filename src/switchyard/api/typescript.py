@@ -39,8 +39,70 @@ def _comment(text: str | None, indent: str) -> str:
     return f"{indent}/**\n{body}{indent} */\n"
 
 
+class UnsupportedSchema(ValueError):
+    """A schema construct the generator does not translate. It fails rather than
+    emit a type looser than the schema."""
+
+
+# Keywords that only annotate or constrain values; they do not change the type.
+_ANNOTATIONS = frozenset(
+    {
+        "title",
+        "description",
+        "default",
+        "examples",
+        "pattern",
+        "format",
+        "minLength",
+        "maxLength",
+        "minimum",
+        "maximum",
+        "exclusiveMinimum",
+        "exclusiveMaximum",
+        "minItems",
+        "maxItems",
+        "discriminator",
+    }
+)
+_STRUCTURE = frozenset(
+    {
+        "$ref",
+        "const",
+        "enum",
+        "anyOf",
+        "oneOf",
+        "type",
+        "items",
+        "properties",
+        "required",
+        "additionalProperties",
+        "patternProperties",
+    }
+)
+_TYPES = frozenset({"integer", "number", "string", "boolean", "null", "array", "object"})
+
+
+def _check(schema: dict[str, Any]) -> None:
+    unknown = set(schema) - _ANNOTATIONS - _STRUCTURE
+    if unknown:
+        raise UnsupportedSchema(f"unsupported keywords {sorted(unknown)} in {schema}")
+    if "type" in schema and not (isinstance(schema["type"], str) and schema["type"] in _TYPES):
+        raise UnsupportedSchema(f"unsupported type {schema['type']!r}")
+    shapes = [k for k in ("$ref", "const", "enum", "anyOf", "oneOf", "type") if k in schema]
+    if len(shapes) > 1 and not (shapes == ["const", "type"] or shapes == ["enum", "type"]):
+        raise UnsupportedSchema(f"ambiguous schema combining {shapes}")
+    if schema.get("type") == "array" and not isinstance(schema.get("items"), dict):
+        raise UnsupportedSchema(f"array without a single item schema: {schema}")
+    extra = schema.get("additionalProperties")
+    if schema.get("properties") and (
+        schema.get("patternProperties") or isinstance(extra, dict) or extra is True
+    ):
+        raise UnsupportedSchema(f"object mixing fixed and open properties: {schema}")
+
+
 def ts_type(schema: dict[str, Any], indent: str = "") -> str:
-    """The TypeScript type of a schema."""
+    """The TypeScript type of a schema. Raises UnsupportedSchema."""
+    _check(schema)
     if "$ref" in schema:
         return _name(schema["$ref"])
     if "const" in schema:
@@ -60,11 +122,13 @@ def ts_type(schema: dict[str, Any], indent: str = "") -> str:
     if kind == "null":
         return "null"
     if kind == "array":
-        items = schema.get("items")
-        return f"{_wrap(ts_type(items, indent))}[]" if items else "unknown[]"
+        items: dict[str, Any] = schema["items"]
+        return f"{_wrap(ts_type(items, indent))}[]"
     if kind == "object" or "properties" in schema:
         return _object(schema, indent)
-    return "unknown"
+    if set(schema) <= _ANNOTATIONS:
+        return "unknown"  # a schema with no constraint: any JSON value
+    raise UnsupportedSchema(f"cannot translate {schema}")
 
 
 def _wrap(text: str) -> str:

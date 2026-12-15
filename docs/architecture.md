@@ -366,8 +366,8 @@ All paths below start with `/api`; `{s}` is a scenario id and `{r}` a revision.
 | `POST /scenarios` | Create a scenario from a document or a synthetic sample. `201` |
 | `GET /scenarios/{s}`, `PATCH /scenarios/{s}` | Read, or rename (no revision) |
 | `POST /scenarios/{s}/branch` | Branch from a revision (`rev`, or the head when null). `201` |
-| `GET /scenarios/{s}/revisions` | History, with the undo and redo targets |
-| `GET …/revisions/{r}/document` | Canonical document. The ETag is its hash; `If-None-Match` gives `304` |
+| `GET /scenarios/{s}/revisions` | History, with the head and the undo and redo targets, read from one snapshot |
+| `GET …/revisions/{r}/document` | Canonical document. The ETag is its hash |
 | `GET …/revisions/{r}/batch` | The edit batch recorded with an edit revision |
 | `GET …/revisions/{r}/validation` | Validation report (§4.2), cached by document hash |
 | `GET …/revisions/{r}/views/time-distance?corridor=` | Train lines, blocking times, disruptions and conflicts along a corridor |
@@ -381,9 +381,11 @@ All paths below start with `/api`; `{s}` is a scenario id and `{r}` a revision.
 
 Exports are added in M7.
 
-**Revision-addressed responses** (documents, reports, views, options and
-comparisons) never change and are sent with an immutable cache policy. Every
-other response is `no-store`.
+**Caching.** Every response is sent with `Cache-Control: no-store`. A revision's
+content never changes, but scenario ids and revision numbers belong to one
+store file: another store served later on the same port reuses them. The
+workbench caches by revision in memory instead (§7.1). Documents carry their
+hash as the `ETag`.
 
 **Request bodies** are read raw and parsed by the parser that reads scenario
 documents, so the API accepts exactly what the command line accepts: duplicate
@@ -437,7 +439,8 @@ time-distance view of the result.
 
 **Types.** `scripts/gen_api.py` writes the OpenAPI document and the TypeScript
 types generated from it to `frontend/src/api/`. A test fails if either is out
-of date. The request schemas in the OpenAPI document describe the bodies; they
+of date. The generator translates only the JSON Schema constructs the API's
+models produce and fails on any other, rather than emit a looser type. The request schemas in the OpenAPI document describe the bodies; they
 are not used to parse them.
 
 **Local security.**

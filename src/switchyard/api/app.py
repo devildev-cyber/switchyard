@@ -25,6 +25,7 @@ from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
+from starlette.routing import Match
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -70,7 +71,6 @@ LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "[::1]"})
 MAX_BODY_BYTES = MAX_DOCUMENT_BYTES + 64 * 1024
 WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 PROBLEM = "application/problem+json"
-IMMUTABLE = "private, max-age=31536000, immutable"
 PAGE_POLICY = (
     "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
     "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
@@ -100,11 +100,13 @@ class ApiProblem(Exception):
         detail: str,
         *,
         errors: list[dict[str, Any]] | None = None,
+        headers: dict[str, str] | None = None,
         **extra: Any,
     ) -> None:
         super().__init__(detail)
         self.status, self.slug, self.title, self.detail = status, slug, title, detail
         self.errors = errors or []
+        self.headers = headers
         self.extra = extra
 
     def response(self) -> JSONResponse:
@@ -116,7 +118,9 @@ class ApiProblem(Exception):
             "errors": self.errors,
             **self.extra,
         }
-        return JSONResponse(_printable(body), status_code=self.status, media_type=PROBLEM)
+        return JSONResponse(
+            _printable(body), status_code=self.status, media_type=PROBLEM, headers=self.headers
+        )
 
 
 def _issues(issues: list[Issue] | tuple[Issue, ...], prefix: str = "") -> list[dict[str, Any]]:
@@ -277,11 +281,7 @@ def create_app(
     def revision(scenario_id: int, rev: int) -> Scenario:
         return the_store().document(scenario_id, rev)[1]
 
-    def reply(
-        content: Any, status: int = 200, *, immutable: bool = False, **headers: str
-    ) -> JSONResponse:
-        if immutable:
-            headers["Cache-Control"] = IMMUTABLE
+    def reply(content: Any, status: int = 200, **headers: str) -> JSONResponse:
         return JSONResponse(content, status_code=status, headers=headers or None)
 
     def commit_result(commit: Any) -> JSONResponse:
@@ -367,8 +367,18 @@ def create_app(
         ).response()
 
     @app.exception_handler(HTTPException)
-    async def _http(_: Request, exc: HTTPException) -> Response:
-        return ApiProblem(exc.status_code, "http", str(exc.detail), str(exc.detail)).response()
+    async def _http(request: Request, exc: HTTPException) -> Response:
+        detail = str(exc.detail)
+        headers = dict(exc.headers or {})
+        if exc.status_code == 405:
+            # Every method of every route for this path, not only the first route's.
+            methods: set[str] = set()
+            for route in app.router.routes:
+                match, _ = route.matches(request.scope)
+                if match != Match.NONE:
+                    methods |= getattr(route, "methods", None) or set()
+            headers["Allow"] = ", ".join(sorted(methods))
+        return ApiProblem(exc.status_code, "http", detail, detail, headers=headers).response()
 
     @app.exception_handler(Exception)
     async def _internal(_: Request, exc: Exception) -> Response:
@@ -454,10 +464,7 @@ def create_app(
 
     @app.get(sid_path + "/revisions", responses=_doc(schemas.History))
     def history(scenario_id: int) -> Response:
-        store_ = the_store()
-        return reply(
-            {"scenario": store_.scenario(scenario_id), "revisions": store_.revisions(scenario_id)}
-        )
+        return reply(the_store().history(scenario_id))
 
     # --- revisions -----------------------------------------------------------------------
 
@@ -465,9 +472,7 @@ def create_app(
     def document(scenario_id: int, rev: int, request: Request) -> Response:
         data = document_bytes(revision(scenario_id, rev))
         etag = f'"{sha256_hex(data)}"'
-        headers = {"ETag": etag, "Cache-Control": IMMUTABLE}
-        if request.headers.get("if-none-match") == etag:
-            return Response(status_code=304, headers=headers)
+        headers = {"ETag": etag}
         return Response(data, media_type="application/json", headers=headers)
 
     @app.get(rev_path + "/batch", responses=_doc(schemas.RecordedBatch))
@@ -477,16 +482,16 @@ def create_app(
             raise ApiProblem(
                 404, "not-found", "Not found", f"revision {rev} is not an edit and has no batch"
             )
-        return reply(batch, immutable=True)
+        return reply(batch)
 
     @app.get(rev_path + "/validation", responses=_doc(schemas.ValidationReport))
     def validation(scenario_id: int, rev: int) -> Response:
-        return reply(the_store().validation(scenario_id, rev), immutable=True)
+        return reply(the_store().validation(scenario_id, rev))
 
     @app.get(rev_path + "/views/time-distance", responses=_doc(schemas.TimeDistanceView))
     def time_distance_view(scenario_id: int, rev: int, corridor: str) -> Response:
         report = reports.get(revision(scenario_id, rev))
-        return reply(time_distance(report, corridor), immutable=True)
+        return reply(time_distance(report, corridor))
 
     @app.get(rev_path + "/views/occupation", responses=_doc(schemas.OccupationView))
     def occupation_view(
@@ -496,11 +501,11 @@ def create_app(
         location: str | None = None,
     ) -> Response:
         report = reports.get(revision(scenario_id, rev))
-        return reply(occupation(report, kind=kind, location=location), immutable=True)
+        return reply(occupation(report, kind=kind, location=location))
 
     @app.get(rev_path + "/options/tracks", responses=_doc(schemas.TrackOptions))
     def tracks(scenario_id: int, rev: int, train: str, call: str) -> Response:
-        return reply(track_options(revision(scenario_id, rev), train, call), immutable=True)
+        return reply(track_options(revision(scenario_id, rev), train, call))
 
     @app.get(rev_path + "/options/paths", responses=_doc(schemas.PathOptions))
     def paths(
@@ -512,7 +517,7 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=32)] = 8,
     ) -> Response:
         options = path_options(revision(scenario_id, rev), train, from_call, to_call, limit=limit)
-        return reply(options, immutable=True)
+        return reply(options)
 
     # --- edits, undo and redo ------------------------------------------------------------
 
@@ -592,7 +597,7 @@ def create_app(
             result_a=reports.get(first).result,
             result_b=reports.get(second).result,
         )
-        return reply(result, immutable=True)
+        return reply(result)
 
     # --- the page ------------------------------------------------------------------------
 

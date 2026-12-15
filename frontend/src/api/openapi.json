@@ -2551,6 +2551,14 @@
             "type": "boolean",
             "title": "Current"
           },
+          "stops": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Stops",
+            "description": "Passenger stops on the way, kept at their stations"
+          },
           "sections": {
             "type": "integer",
             "title": "Sections"
@@ -2580,6 +2588,7 @@
         "required": [
           "elements",
           "current",
+          "stops",
           "sections",
           "minimum_running_s",
           "available_s",

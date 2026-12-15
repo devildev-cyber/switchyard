@@ -7,6 +7,7 @@ any other edit.
 
 from __future__ import annotations
 
+import itertools
 from collections import deque
 from dataclasses import dataclass
 from typing import Any
@@ -126,11 +127,16 @@ def path_options(
 ) -> list[dict[str, Any]]:
     """Routes between two calls of a train, shortest first.
 
-    Each route lists the path elements to put between the two calls. Station
-    tracks passed on the way become ``pass`` calls with times that divide the
-    available time in proportion to minimum running times (docs/rules.md
-    §4.3). Routes never reverse except at the two calls themselves when they
-    are stops, and respect the permitted directions of every element.
+    Each route lists the path elements to put between the two calls.
+
+    - Every passenger stop between the two calls is kept, in order, at its
+      location: the route reaches it on some station track there, and the
+      call keeps its id and times. Routes that cannot are not offered.
+    - Other station tracks on the way become ``pass`` calls. Their times divide
+      the time between the neighbouring fixed calls in proportion to minimum
+      running times (docs/rules.md §4.3).
+    - Routes never reverse except at the two calls themselves when they are
+      stops, and respect the permitted directions of every element.
     """
     start = _locate(scenario, train_id, from_call)
     end = _locate(scenario, train_id, to_call)
@@ -142,6 +148,12 @@ def path_options(
     assert isinstance(target, CallElement)
     infra = scenario.infrastructure
     graph = _Graph.build(scenario)
+    stops = [
+        e
+        for e in train.path[start + 1 : end]
+        if isinstance(e, CallElement) and e.activity == "passenger"
+    ]
+    stop_places = [infra.station_tracks[e.track].location for e in stops]
 
     exits = ["a", "b"]
     if origin.activity == "pass" and start > 0:
@@ -157,13 +169,15 @@ def path_options(
         resource = infra.sections[ident] if kind == "section" else infra.station_tracks[ident]
         return _permitted(resource.directions, movement)
 
-    found: list[list[ElementKey]] = []
-    queue: deque[tuple[list[ElementKey], str]] = deque(
-        ([_key(origin)], exit_end) for exit_end in exits
+    # A state is a route (starting with the origin), the end it leaves by, and
+    # the route positions at which the kept stops have been reached so far.
+    found: list[tuple[list[ElementKey], tuple[int, ...]]] = []
+    queue: deque[tuple[list[ElementKey], str, tuple[int, ...]]] = deque(
+        ([_key(origin)], exit_end, ()) for exit_end in exits
     )
     explored = 0
     while queue and len(found) < limit and explored < 50_000:
-        route, exit_end = queue.popleft()
+        route, exit_end, reached = queue.popleft()
         explored += 1
         here = route[-1]
         for kind, ident, entry_end in graph.links.get((*here, exit_end), ()):
@@ -171,20 +185,40 @@ def path_options(
             if kind == "station_track" and here[0] == "station_track":
                 continue  # two calls need a section between them
             if nxt == _key(target):
-                if len(route) > 1 and (required_entry is None or entry_end == required_entry):
-                    found.append([*route[1:]])
+                if (
+                    len(route) > 1
+                    and len(reached) == len(stops)
+                    and (required_entry is None or entry_end == required_entry)
+                ):
+                    found.append((route[1:], tuple(i - 1 for i in reached)))
                 continue
             if nxt in route or len(route) >= max_elements or not permitted(kind, ident, entry_end):
                 continue
-            queue.append(([*route, nxt], _OTHER[entry_end]))
+            step = reached
+            if kind == "station_track":
+                place = infra.station_tracks[ident].location
+                if len(reached) < len(stops) and place == stop_places[len(reached)]:
+                    step = (*reached, len(route))
+                elif place in stop_places[len(reached) :]:
+                    continue  # a later stop's station before an earlier stop
+            queue.append(([*route, nxt], _OTHER[entry_end], step))
         if len(found) >= limit:
             break
 
     current = [_key(e) for e in train.path[start + 1 : end]]
     used_ids = {e.id for e in train.path if isinstance(e, CallElement)}
     return [
-        _route_option(scenario, train_id, origin, target, route, used_ids, route == current)
-        for route in found
+        _route_option(
+            scenario,
+            train_id,
+            origin,
+            target,
+            route,
+            dict(zip(at, stops, strict=True)),
+            used_ids,
+            route == current,
+        )
+        for route, at in found
     ]
 
 
@@ -194,40 +228,60 @@ def _route_option(
     origin: CallElement,
     target: CallElement,
     route: list[ElementKey],
+    kept: dict[int, CallElement],
     used_ids: set[str],
     current: bool,
 ) -> dict[str, Any]:
+    """The path elements of a route, timed between its fixed calls."""
     infra = scenario.infrastructure
     stock = scenario.stock_types[scenario.trains[train_id].stock]
-    sections = [i for i, (kind, _) in enumerate(route) if kind == "section"]
-    weights: dict[int, int] = {}
-    for i in sections:
-        weights[i] = minimum_traversal_s(
-            infra.sections[route[i][1]],
-            stock,
-            starts_from_stop=i == 0 and origin.activity != "pass",
-            ends_at_stop=i == len(route) - 1 and target.activity != "pass",
-        )
-    total = sum(weights.values())
     departure, arrival = origin.dep, target.arr
     assert departure is not None
     assert arrival is not None
-    elements: list[dict[str, Any]] = []
-    cumulative = 0
-    taken = set(used_ids)
-    for i, (kind, ident) in enumerate(route):
-        if kind == "section":
-            cumulative += weights[i]
-            elements.append({"kind": "section", "section": ident})
-            continue
-        time = departure + cumulative * (arrival - departure) // total
-        call_id = ident
-        suffix = 2
-        while call_id in taken:
-            call_id, suffix = f"{ident}.{suffix}", suffix + 1
-        taken.add(call_id)
-        elements.append(
-            {
+
+    # Legs run between consecutive fixed calls: the origin, the kept stops and
+    # the target. Positions -1 and len(route) stand for the origin and target.
+    fixed = [-1, *sorted(kept), len(route)]
+    elements: list[dict[str, Any]] = [{} for _ in route]
+    taken = set(used_ids) - {stop.id for stop in kept.values()}
+    total_minimum = total_available = 0
+    fits = True
+    for first, last in itertools.pairwise(fixed):
+        leg = range(first + 1, last)
+        leg_departure = departure if first == -1 else kept[first].dep
+        leg_arrival = arrival if last == len(route) else kept[last].arr
+        assert leg_departure is not None
+        assert leg_arrival is not None
+        starts_from_stop = first != -1 or origin.activity != "pass"
+        ends_at_stop = last != len(route) or target.activity != "pass"
+        sections = [i for i in leg if route[i][0] == "section"]
+        weights = {
+            i: minimum_traversal_s(
+                infra.sections[route[i][1]],
+                stock,
+                starts_from_stop=starts_from_stop and i == first + 1,
+                ends_at_stop=ends_at_stop and i == last - 1,
+            )
+            for i in sections
+        }
+        minimum = sum(weights.values())
+        available = leg_arrival - leg_departure
+        total_minimum += minimum
+        total_available += available
+        fits = fits and minimum <= available
+        cumulative = 0
+        for i in leg:
+            kind, ident = route[i]
+            if kind == "section":
+                cumulative += weights[i]
+                elements[i] = {"kind": "section", "section": ident}
+                continue
+            time = leg_departure + (cumulative * available // minimum if minimum else 0)
+            call_id, suffix = ident, 2
+            while call_id in taken:
+                call_id, suffix = f"{ident}.{suffix}", suffix + 1
+            taken.add(call_id)
+            elements[i] = {
                 "kind": "call",
                 "id": call_id,
                 "track": ident,
@@ -236,14 +290,16 @@ def _route_option(
                 "dep": time,
                 "min_dwell_s": 0,
             }
-        )
+    for i, stop in kept.items():
+        elements[i] = {**stop.model_dump(mode="json"), "track": route[i][1]}
     return {
         "elements": elements,
         "current": current,
-        "sections": len(sections),
-        "minimum_running_s": total,
-        "available_s": arrival - departure,
-        "fits": total <= arrival - departure,
+        "stops": [kept[i].id for i in sorted(kept)],
+        "sections": sum(1 for kind, _ in route if kind == "section"),
+        "minimum_running_s": total_minimum,
+        "available_s": total_available,
+        "fits": fits,
         "via": [
             infra.locations[infra.station_tracks[ident].location].name
             if kind == "station_track"

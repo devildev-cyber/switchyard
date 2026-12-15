@@ -9,7 +9,7 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from builders import minimal, triangle, with_turnback
+from builders import call, minimal, sec, train, triangle, with_turnback
 from switchyard.edit import (
     EditBatch,
     EditRejected,
@@ -125,17 +125,78 @@ def test_set_track_and_activity() -> None:
         {"op": "set_track", "train": "T1", "call": "c1", "track": "A.2"},
         {
             "op": "set_activity",
-            "train": "T1",
-            "call": "c1",
+            "train": "T2",
+            "call": "c2",
             "activity": "operational",
-            "min_dwell_s": 60,
+            "min_dwell_s": 0,
         },
     )
     assert _call(data, "T1", 0)["track"] == "A.2"
-    assert (_call(data, "T1", 0)["activity"], _call(data, "T1", 0)["min_dwell_s"]) == (
+    assert (_call(data, "T2", 2)["activity"], _call(data, "T2", 2)["min_dwell_s"]) == (
         "operational",
-        60,
+        0,
     )
+
+
+def _detour(**changes: Any) -> dict[str, Any]:
+    """T1's route from c1 to c3 again, with the passenger stop c2 changed."""
+    stop = {
+        "kind": "call",
+        "id": "c2",
+        "track": "H.1",
+        "activity": "passenger",
+        "arr": 3900,
+        "dep": 3960,
+        "min_dwell_s": 30,
+        **changes,
+    }
+    return {
+        "op": "replace_segment",
+        "train": "T1",
+        "from_call": "c1",
+        "to_call": "c3",
+        "elements": [
+            {"kind": "section", "section": "S1"},
+            stop,
+            {"kind": "section", "section": "S2"},
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    ("operation", "pointer"),
+    [
+        (
+            {
+                "op": "set_activity",
+                "train": "T1",
+                "call": "c2",
+                "activity": "pass",
+                "min_dwell_s": 0,
+            },
+            "/operations/0/activity",
+        ),
+        ({"op": "set_track", "train": "T1", "call": "c2", "track": "B.1"}, "/operations/0/track"),
+        (_detour(activity="pass", arr=3930, dep=3930, min_dwell_s=0), "/operations/0/elements"),
+        (_detour(id="h"), "/operations/0/elements"),
+        (_detour(track="A.2"), "/operations/0/elements"),
+    ],
+)
+def test_passenger_stops_cannot_be_removed_by_an_edit(
+    operation: dict[str, Any], pointer: str
+) -> None:
+    with pytest.raises(EditRejected) as info:
+        apply_batch(validate_data(minimal()), batch(operation))
+    assert [(i.code, i.pointer) for i in info.value.issues] == [("edit.stop_removed", pointer)]
+
+
+def test_a_reroute_may_keep_a_stop_on_another_track_of_its_station() -> None:
+    data = minimal()
+    data["infrastructure"]["station_tracks"]["H.2"] = dict(
+        data["infrastructure"]["station_tracks"]["H.1"], label="Platform 2"
+    )
+    result = apply_batch(validate_data(data), batch(_detour(track="H.2")))
+    assert result.trains["T1"].path[2].track == "H.2"  # type: ignore[union-attr]
 
 
 def test_add_and_remove_turnback() -> None:
@@ -164,29 +225,29 @@ def test_put_and_remove_disruption() -> None:
 
 def test_replace_segment_with_new_calls() -> None:
     elements = [
-        {"kind": "section", "section": "S1"},
+        {"kind": "section", "section": "S2"},
         {
             "kind": "call",
             "id": "h",
             "track": "H.1",
             "activity": "pass",
-            "arr": 3930,
-            "dep": 3930,
+            "arr": 5720,
+            "dep": 5720,
             "min_dwell_s": 0,
         },
-        {"kind": "section", "section": "S2"},
+        {"kind": "section", "section": "S1"},
     ]
     op = {
         "op": "replace_segment",
-        "train": "T1",
+        "train": "T2",
         "from_call": "c1",
         "to_call": "c3",
         "elements": elements,
     }
     data = edited(minimal(), op)
-    path = data["trains"]["T1"]["path"]
-    assert [e.get("id") or e["section"] for e in path] == ["c1", "S1", "h", "S2", "c3"]
-    assert path[2]["activity"] == "pass"
+    path = data["trains"]["T2"]["path"]
+    assert [e.get("id") or e["section"] for e in path] == ["c1", "S2", "h", "S1", "c3"]
+    assert path[2]["arr"] == 5720
 
 
 # --- rejection -------------------------------------------------------------------------
@@ -473,3 +534,51 @@ def test_option_errors() -> None:
         track_options(scenario, "T9", "c1")
     with pytest.raises(OptionError):
         path_options(scenario, "T1", "c3", "c1")
+
+
+@pytest.mark.parametrize("activity", ["pass", "passenger"])
+def test_path_options_keep_passenger_stops(activity: str) -> None:
+    data = triangle()
+    data["trains"]["X"] = train(
+        [
+            call("p", "P.1", "passenger", 900, 1000),
+            sec("PQ"),
+            call("q", "Q.1", activity, 1300, 1300 if activity == "pass" else 1360),
+            sec("QR"),
+            call("r", "R.1", "passenger", 1700, 1800),
+        ]
+    )
+    scenario = validate_data(data)
+    options = path_options(scenario, "X", "p", "r")
+    vias = [o["via"] for o in options]
+    route_through_q = ["Papa – Quebec", "Quebec", "Quebec – Romeo"]
+    if activity == "pass":
+        assert vias == [["Romeo – Papa"], route_through_q]
+        return
+    # The direct route would drop the stop at Quebec, so it is not offered.
+    assert vias == [route_through_q]
+    [option] = options
+    assert option["stops"] == ["q"]
+    assert option["elements"][1] == {
+        "kind": "call",
+        "id": "q",
+        "track": "Q.1",
+        "activity": "passenger",
+        "arr": 1300,
+        "dep": 1360,
+        "min_dwell_s": 0,
+    }
+    assert option["current"]
+    assert option["available_s"] == (1300 - 1000) + (1700 - 1360)
+    apply_batch(
+        scenario,
+        batch(
+            {
+                "op": "replace_segment",
+                "train": "X",
+                "from_call": "p",
+                "to_call": "r",
+                "elements": option["elements"],
+            }
+        ),
+    )

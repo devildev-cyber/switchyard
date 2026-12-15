@@ -22,7 +22,12 @@ from builders import encode, minimal, with_turnback
 from corpus import JSON_REJECTIONS, STRING_REJECTIONS
 from switchyard.api import TOKEN_HEADER, create_app, openapi_document
 from switchyard.api import schemas as s
-from switchyard.api.typescript import openapi_text, ts_type, typescript_declarations
+from switchyard.api.typescript import (
+    UnsupportedSchema,
+    openapi_text,
+    ts_type,
+    typescript_declarations,
+)
 from switchyard.model.schema import Scenario
 from switchyard.store import Store
 from switchyard.store import store as store_module
@@ -47,6 +52,13 @@ def problem(response: httpx.Response, status: int, slug: str) -> s.Problem:
 
 def shift(delta: int, train: str = "T1") -> dict[str, Any]:
     return {"op": "shift", "train": train, "from_call": "c1", "from_event": "arr", "delta_s": delta}
+
+
+def request_for(base_rev: int) -> Any:
+    from switchyard.edit import EditRequest
+    from switchyard.model import parse_model
+
+    return parse_model(json.dumps(edit(base_rev, shift(60))).encode(), EditRequest)
 
 
 def edit(base_rev: int, *operations: dict[str, Any], label: str = "edit") -> dict[str, Any]:
@@ -270,7 +282,7 @@ def test_document_errors_point_into_the_request(client: TestClient) -> None:
     assert issues[0].pointer == "/source/document/trains/T1/path/0/track"
 
 
-def test_documents_are_immutable_and_cached_by_hash(client: TestClient) -> None:
+def test_documents_are_served_with_their_hash(client: TestClient) -> None:
     sid = create(client)
     response = client.get(f"/api/scenarios/{sid}/revisions/1/document")
     assert response.status_code == 200
@@ -278,12 +290,63 @@ def test_documents_are_immutable_and_cached_by_hash(client: TestClient) -> None:
     Scenario.model_validate_json(response.content)
     etag = response.headers["etag"]
     assert etag == f'"{client.get(f"/api/scenarios/{sid}").json()["head_hash"]}"'
-    assert "immutable" in response.headers["cache-control"]
-    again = client.get(
-        f"/api/scenarios/{sid}/revisions/1/document", headers={"If-None-Match": etag}
-    )
-    assert again.status_code == 304
-    assert client.get("/api/scenarios").headers["cache-control"] == "no-store"
+
+
+def test_no_response_is_cached_by_the_browser(store: Store, tmp_path: Path) -> None:
+    """Another store served later on the same port reuses scenario and revision
+    numbers, so a cached response could show the wrong scenario."""
+    with make_client(store) as c:
+        sid = create(c)
+        c.post(f"/api/scenarios/{sid}/edits", json=edit(1, shift(60)))
+        rev = f"/api/scenarios/{sid}/revisions/1"
+        paths = [
+            "/",
+            "/api/scenarios",
+            f"/api/scenarios/{sid}",
+            f"/api/scenarios/{sid}/revisions",
+            f"{rev}/document",
+            f"/api/scenarios/{sid}/revisions/2/batch",
+            f"{rev}/validation",
+            f"{rev}/views/time-distance?corridor=line",
+            f"{rev}/views/occupation",
+            f"{rev}/options/tracks?train=T1&call=c1",
+            f"{rev}/options/paths?train=T1&from_call=c1&to_call=c3",
+            f"/api/compare?a={sid}&a_rev=1&b={sid}&b_rev=2",
+            "/api/scenarios/99",
+        ]
+        for path in paths:
+            response = c.get(path)
+            assert response.headers["cache-control"] == "no-store", path
+        assert (
+            c.post(f"/api/scenarios/{sid}/undo", json={"base_rev": 2}).headers["cache-control"]
+            == "no-store"
+        )
+
+
+def test_history_is_one_consistent_snapshot(
+    client: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sid = create(client)
+    # An edit that lands between two separate reads would show an old head with
+    # a newer history; the endpoint must not read the store twice.
+    original = Store._revisions
+
+    def edit_in_between(self: Store, cx: Any, scenario_id: int) -> list[dict[str, Any]]:
+        Store(self.path).commit_edit(scenario_id, request_for(1))
+        return original(self, cx, scenario_id)
+
+    monkeypatch.setattr(Store, "_revisions", edit_in_between)
+    history = check(client.get(f"/api/scenarios/{sid}/revisions"), s.History)
+    monkeypatch.undo()
+    # The edit committed during the read, which still saw one consistent state.
+    assert history.scenario.head_rev == history.revisions[-1].rev == 1
+    assert store.head(sid) == 2
+
+
+def test_method_not_allowed_keeps_allow(client: TestClient) -> None:
+    response = client.request("DELETE", "/api/scenarios", json={})
+    problem(response, 405, "http")
+    assert set(response.headers["allow"].replace(" ", "").split(",")) == {"GET", "POST"}
 
 
 def test_unknown_things_are_404_problems(client: TestClient) -> None:
@@ -657,3 +720,20 @@ def test_typescript_unions_are_parenthesized_only_where_needed() -> None:
     assert ts_type({"type": "object", "additionalProperties": {"type": "integer"}}) == (
         "Record<string, number>"
     )
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [
+        {"allOf": [{"type": "string"}]},
+        {"type": ["string", "null"]},
+        {"type": "array"},
+        {"type": "array", "prefixItems": [{"type": "string"}]},
+        {"type": "object", "properties": {"a": {"type": "string"}}, "additionalProperties": True},
+        {"not": {"type": "string"}},
+        {"$ref": "#/x/A", "type": "object"},
+    ],
+)
+def test_the_type_generator_refuses_what_it_cannot_translate(schema: dict[str, Any]) -> None:
+    with pytest.raises(UnsupportedSchema):
+        ts_type(schema)

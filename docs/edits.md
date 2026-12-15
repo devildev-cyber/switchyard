@@ -54,7 +54,8 @@ Calls are addressed by `(train, call id)`, never by path position.
 | `remove_disruption` | `id` | Removes a disruption. |
 
 Infrastructure is imported with the scenario and is not edited. Trains are
-not added or cancelled by edits.
+not added or cancelled by edits, and passenger stops are not removed: a
+reroute keeps every passenger stop at its station (§3).
 
 ---
 
@@ -73,6 +74,7 @@ batch is rejected as a whole and nothing changes.
 | `edit.duplicate_id` | A turnback with that id already exists. |
 | `edit.call_order` | `to_call` does not follow `from_call`. |
 | `edit.time_range` | A shift would move a time outside 0 … 7 days. |
+| `edit.stop_removed` | The operation would remove a passenger stop: `set_activity` turning one into another activity, `set_track` moving one to another station, or `replace_segment` with elements that do not keep every passenger stop in the replaced range (same call id, a track at the same station, still a passenger stop, in the same order). |
 
 Example: `edit.unknown_call` at `/operations/2/call`.
 
@@ -107,11 +109,17 @@ validated like any other.
   connections. It respects the permitted directions of every element and
   never reverses on the way. A route can leave its first call in either
   direction if that call is a stop.
-- Station tracks on the way become `pass` calls. Their times divide the time
-  between the two calls in proportion to minimum running times
+- Every passenger stop between the two calls is kept, in order, at its
+  station. The route reaches the station on one of its tracks, and the call
+  keeps its id, times and dwell. A route that cannot do this is not offered.
+  `stops` lists the kept calls.
+- Other station tracks on the way become `pass` calls. Their times divide the
+  time between the neighbouring fixed calls (the two calls and the kept
+  stops) in proportion to minimum running times
   ([rules.md §4.3](rules.md#43-proportional-timing-of-intermediate-blocks)).
-- `minimum_running_s`, `available_s` and `fits` tell whether the existing
-  times allow the route.
+- `minimum_running_s` and `available_s` are summed over the legs between
+  fixed calls; `fits` holds when every leg's minimum running time fits its
+  available time.
 - `elements` can be used directly in a `replace_segment` operation.
 
 ---

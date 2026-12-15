@@ -254,11 +254,23 @@ class Store:
     def revisions(self, scenario_id: int) -> list[dict[str, Any]]:
         with self._read() as cx:
             self._head(cx, scenario_id)
-            rows = cx.execute(
-                "SELECT rev, kind, target_rev, batch, summary, created_at, blob_hash, "
-                "engine_version FROM revisions WHERE scenario_id = ? ORDER BY rev",
-                (scenario_id,),
-            ).fetchall()
+            return self._revisions(cx, scenario_id)
+
+    def history(self, scenario_id: int) -> dict[str, Any]:
+        """The scenario and its revisions, read from one snapshot, so the head and
+        the undo and redo state always match the listed revisions."""
+        with self._read() as cx:
+            return {
+                "scenario": self._scenario_info(cx, scenario_id),
+                "revisions": self._revisions(cx, scenario_id),
+            }
+
+    def _revisions(self, cx: sqlite3.Connection, scenario_id: int) -> list[dict[str, Any]]:
+        rows = cx.execute(
+            "SELECT rev, kind, target_rev, batch, summary, created_at, blob_hash, "
+            "engine_version FROM revisions WHERE scenario_id = ? ORDER BY rev",
+            (scenario_id,),
+        ).fetchall()
         return [
             {
                 "rev": rev,

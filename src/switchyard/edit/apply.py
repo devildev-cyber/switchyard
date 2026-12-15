@@ -109,13 +109,35 @@ def _shift(data: Data, op: Shift) -> None:
                 element[event] = _check_time(element[event] + op.delta_s, "delta_s")
 
 
+def _location(data: Data, track: str) -> str | None:
+    """The location of a station track, or None for an unknown track (a structural
+    error that the document layer reports)."""
+    tracks: Data = data["infrastructure"]["station_tracks"]
+    return tracks[track]["location"] if track in tracks else None
+
+
 def _set_track(data: Data, op: SetTrack) -> None:
     element = _train(data, op.train)["path"][_call_index(data, op.train, op.call)]
+    if element["activity"] == "passenger":
+        old, new = _location(data, element["track"]), _location(data, op.track)
+        if new is not None and new != old:
+            raise _OperationError(
+                "edit.stop_removed",
+                "track",
+                f"passenger stop {op.call!r} must stay at {old!r}; {op.track!r} is at {new!r}",
+            )
     element["track"] = op.track
 
 
 def _set_activity(data: Data, op: SetActivity) -> None:
     element = _train(data, op.train)["path"][_call_index(data, op.train, op.call)]
+    if element["activity"] == "passenger" and op.activity != "passenger":
+        raise _OperationError(
+            "edit.stop_removed",
+            "activity",
+            f"passenger stop {op.call!r} cannot become {op.activity!r}; "
+            "cancelling stops is not an edit",
+        )
     element["activity"], element["min_dwell_s"] = op.activity, op.min_dwell_s
 
 
@@ -127,7 +149,29 @@ def _replace_segment(data: Data, op: ReplaceSegment) -> None:
         raise _OperationError(
             "edit.call_order", "to_call", f"{op.to_call!r} does not follow {op.from_call!r}"
         )
-    path[start + 1 : end] = [e.model_dump(mode="json") for e in op.elements]
+    elements = [e.model_dump(mode="json") for e in op.elements]
+    # Rerouting keeps every passenger stop between the two calls: same call id,
+    # same location, still a passenger stop, in the same order.
+    kept = {e["id"]: (i, e) for i, e in enumerate(elements) if e["kind"] == "call"}
+    previous = -1
+    for old in path[start + 1 : end]:
+        if old["kind"] != "call" or old["activity"] != "passenger":
+            continue
+        index, new = kept.get(old["id"], (-1, None))
+        place = _location(data, old["track"])
+        if (
+            new is None
+            or new["activity"] != "passenger"
+            or _location(data, new["track"]) not in (place, None)
+            or index < previous
+        ):
+            raise _OperationError(
+                "edit.stop_removed",
+                "elements",
+                f"the new route must keep passenger stop {old['id']!r} at {place!r}, in order",
+            )
+        previous = index
+    path[start + 1 : end] = elements
 
 
 def _add_turnback(data: Data, op: AddTurnback) -> None:

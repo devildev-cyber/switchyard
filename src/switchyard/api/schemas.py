@@ -436,6 +436,7 @@ class TrackOption(_Strict):
 class PathOption(_Strict):
     elements: list[PathElement]
     current: bool
+    stops: list[str] = Field(description="Passenger stops on the way, kept at their stations")
     sections: int
     minimum_running_s: int
     available_s: int
