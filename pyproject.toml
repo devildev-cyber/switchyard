@@ -33,12 +33,14 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PT", "C4"]
+# En dashes name station pairs; the minus sign appears in formulas.
+allowed-confusables = ["–", "−"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
-mypy_path = "src"
-packages = ["switchyard"]
+mypy_path = "src:tests"
+files = ["src", "tests"]
 plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
