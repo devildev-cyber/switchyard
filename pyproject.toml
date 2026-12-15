@@ -1,6 +1,6 @@
 [project]
 name = "switchyard"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Offline railway timetable analysis and disruption recovery workbench"
 readme = "README.md"
 license = "MIT"
@@ -27,6 +27,11 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/switchyard"]
+# The built workbench is not in Git, but it is part of the wheel.
+artifacts = ["src/switchyard/web/dist"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["frontend/node_modules", "src/switchyard/web/dist", ".tools"]
 
 [tool.ruff]
 line-length = 100

@@ -18,6 +18,13 @@ src/switchyard/web/dist/
 # Locally installed toolchains (see scripts/install-node.sh)
 .tools/
 
+# Frontend test output
+frontend/test-results/
+frontend/playwright-report/
+
 # Local data
+*.sqlite
 *.sqlite3
+*.sqlite-wal
+*.sqlite-shm
 *.db
