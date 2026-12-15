@@ -154,6 +154,14 @@ rejection.
   **terminus** is a station whose tracks are connected at one end only.
 - A **conflict zone** is an area of a junction or station throat, such as
   turnouts or a diamond crossing.
+  - A zone is local to one end of every element that touches it
+    (`structure.zone_spans_element`). This keeps every passage of a train
+    through a zone a separate, well-defined visit and prevents a train from
+    conflicting with itself while it runs along an element.
+  - **Limitation:** a conflict area that spans both ends of one element
+    cannot be represented, for example the two interlocked turnouts of a very
+    short connecting track. Such turnouts must be modelled as separate zones,
+    and exclusion between routes at the two ends is then not modelled.
 - A **connection** joins one end of one element to one end of another
   element. It is undirected.
   - At a junction or throat, a connection is a route. It claims a set of
@@ -285,12 +293,14 @@ preferring one of them. A contradictory traversal has no direction, so
 - The entering movement is `ab` if the entry end is `a`, and `ba` if it is
   `b`.
 - The leaving movement is `ab` if the exit end is `b`, and `ba` if it is `a`.
-- A call **reverses** when its entry end equals its exit end. This includes a
-  pass with equal ends, which is physically impossible: its dwell is zero, so
-  it fails `MIN_REVERSAL` for any stock type with `min_reversal_s > 0`.
+- A call **reverses** when its entry end equals its exit end.
 - When either end of a **stop** is unknown, the stop is treated as reversing
-  (conservative).
-- A **pass** with an unknown end is not assumed to reverse. Its unknown end is
+  (conservative). A reversing stop is subject to `MIN_REVERSAL` (§9.3).
+- A **pass** cannot reverse: a train that passes a track without stopping
+  cannot change direction there. A pass whose entry and exit ends are both
+  known and equal is reported as `PASS_REVERSAL` (§9.1), whatever the stock
+  type's `min_reversal_s`.
+- A pass with an unknown end is not assumed to reverse. Its unknown end is
   already reported as `UNCHECKED_CONNECTION`.
 - A first call has no entry end and a last call has no exit end. Turnback
   endpoints are treated in §7.3.
@@ -437,19 +447,35 @@ first applicable row:
 
 ### 6.6 Conflict identity
 
-A conflict's identity depends only on the two visit identities and the
-resource, never on times or kind:
+A conflict's identity depends only on the resource and on the two visits'
+**occurrences**, never on times, kind or scheduled order.
+
+- The occurrence number of a visit is `n` when it is the train's `n`-th visit
+  to that resource, counting from 1 in position order. A merged turnback visit
+  counts as a visit of the inbound train only.
+- Within one train and one resource, occurrences increase with position, so
+  `(train, occurrence)` identifies a visit as precisely as `(train,
+  position)`.
 
 ```
-key = "<resource kind>/<resource id>/<train A>@<position A>/<train B>@<position B>"
+key = "<resource kind>/<resource id>/<train A>#<occurrence A>/<train B>#<occurrence B>"
 ```
 
-`A` is the smaller of the two visit identities under `(train id, position
-order)`, regardless of which visit is scheduled first.
+`A` is the smaller of the two visits under `(train id, occurrence)`,
+regardless of which visit is scheduled first. Identifiers cannot contain `/`
+or `#`, so keys are unambiguous.
 
 Comparisons between revisions use keys to report conflicts as resolved,
 introduced or persisting. A conflict whose kind or scheduled order changed is
 **persisting**.
+
+Occurrences, unlike positions, survive path edits elsewhere in the path:
+inserting or removing sections or calls earlier in a train's path shifts
+positions but leaves the occurrence numbers of other resources unchanged.
+**Limitation:** an edit that adds or removes an earlier visit of the same
+train to the **same** resource renumbers that resource's later occurrences.
+A comparison across such an edit pairs visits by their new numbers and may
+report a persisting conflict as resolved and introduced.
 
 ---
 
@@ -564,6 +590,7 @@ and moves the train.
 |---|---|
 | `PATH_DISCONNECTED` | A connection must exist between consecutive elements. |
 | `INVALID_SECTION_TRAVERSAL` | A section must not be entered and left through the same end (§4.4). |
+| `PASS_REVERSAL` | A pass must not be entered and left through the same end of its station track (§4.4). |
 | `DIRECTION_NOT_PERMITTED` | Each traversal with a known direction must be permitted by the element's `directions`. For a station track, the entering and leaving movements are checked, and one finding is reported if either fails. |
 | `TRAIN_TOO_LONG` | At every stop (passenger or operational), `k.length_m ≤ track.usable_length_m`. Passes are exempt. |
 | `PLATFORM_REQUIRED` | Every passenger stop must be at a track with a platform. |
@@ -599,7 +626,7 @@ A precedence is violated when `time(to) − time(from) < lag`. Its deficit is
 |---|---|---|---|---|
 | `MIN_RUNNING_TIME` | departure of call *k* | arrival of call *k+1* | `W` of the leg (§4.2) | every leg |
 | `MIN_DWELL` | arrival of a stop | departure of the same stop | the call's `min_dwell_s` | every stop, including first and last calls (preparation and release) and both turnback endpoints (§7.3) |
-| `MIN_REVERSAL` | arrival of a reversing call | departure of the same call | `k.min_reversal_s` | every call except the first and last calls of a path (§4.4) |
+| `MIN_REVERSAL` | arrival of a reversing stop | departure of the same stop | `k.min_reversal_s` | every stop except the first and last calls of a path (§4.4) |
 | `MIN_TURNAROUND` | `I` last arrival | `O` first departure | §7.3 | every turnback |
 | `BEFORE_RELEASE` | `zero` | the delayed event | `not_before` | every delay |
 
@@ -679,9 +706,11 @@ messages around it.
 ```
 {"key": str, "kind": str,
  "resource": {"kind": "section" | "station_track" | "zone", "id": str},
- "first":  {"train": str, "position": str},  "first_interval":  [start, end],
- "second": {"train": str, "position": str},  "second_interval": [start, end],
+ "first":  Side, "first_interval":  [start, end],
+ "second": Side, "second_interval": [start, end],
  "gap_s": int, "deficit_s": int}
+
+Side = {"train": str, "position": str, "occurrence": int}
 ```
 
 - `first` and `second` follow the presentation order (§6.5).
@@ -691,24 +720,30 @@ messages around it.
 
 ```
 {"code": str, "train": str | null, "position": str | null,
- "event": "arr" | "dep" | null, "ref": str | null, "deficit_s": int | null}
+ "event": "arr" | "dep" | null, "ref": str | null,
+ "deficit": int | null, "unit": "s" | "m" | null}
 ```
+
+`deficit` is the amount by which the rule is missed, in `unit`: seconds for
+timing rules, metres for length rules. Both are `null` for rules without a
+measure.
 
 Each finding is identified by `(code, train, position, event, ref)`:
 
-| Code | `train`, `position` | `event` | `ref` | `deficit_s` |
+| Code | `train`, `position` | `event` | `ref` | `deficit`, `unit` |
 |---|---|---|---|---|
 | `PATH_DISCONNECTED` | train, `i:c` | – | – | – |
 | `INVALID_SECTION_TRAVERSAL`, `DIRECTION_NOT_PERMITTED` | train, element | – | – | – |
-| `TRAIN_TOO_LONG`, `PLATFORM_TOO_SHORT` | train, call | – | – | excess length in metres |
+| `PASS_REVERSAL` | train, call | – | – | – |
+| `TRAIN_TOO_LONG`, `PLATFORM_TOO_SHORT` | train, call | – | – | excess length, `m` |
 | `PLATFORM_REQUIRED` | train, call | – | – | – |
-| `INVALID_INTERVAL` | train, element (for a turnback: the inbound train and its last call) | – | turnback id or – | §9.2 |
-| `MIN_RUNNING_TIME` | train, departure call of the leg | – | – | §9.3 |
-| `MIN_DWELL`, `MIN_REVERSAL` | train, call | – | – | §9.3 |
-| `MIN_TURNAROUND`, `TURNBACK_TRACK_MISMATCH` | inbound train, its last call | – | turnback id | §9.3, or – for a mismatch |
+| `INVALID_INTERVAL` | train, element (for a turnback: the inbound train and its last call) | – | turnback id or – | §9.2, `s` |
+| `MIN_RUNNING_TIME` | train, departure call of the leg | – | – | §9.3, `s` |
+| `MIN_DWELL`, `MIN_REVERSAL` | train, call | – | – | §9.3, `s` |
+| `MIN_TURNAROUND`, `TURNBACK_TRACK_MISMATCH` | inbound train, its last call | – | turnback id | §9.3 and `s`, or – for a mismatch |
 | `CLOSED_RESOURCE` | train, visit position | – | closure id | – |
 | `OUTSIDE_HORIZON` | train, call | `arr` or `dep` | – | – |
-| `BEFORE_RELEASE` | train, call | the delayed event | delay id | §9.3 |
+| `BEFORE_RELEASE` | train, call | the delayed event | delay id | §9.3, `s` |
 
 **CoverageItem**
 

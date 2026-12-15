@@ -40,7 +40,7 @@ def conflicts(result: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 def findings(result: dict[str, Any]) -> set[Row]:
     return {
-        (f["code"], f["train"], f["position"], f["event"], f["ref"], f["deficit_s"])
+        (f["code"], f["train"], f["position"], f["event"], f["ref"], f["deficit"])
         for f in result["findings"]
     }
 
@@ -93,20 +93,20 @@ def test_report_json_carries_metadata_and_messages() -> None:
 
 def test_same_direction_headway_boundary() -> None:
     # T1 blocks S1 over [3570, 3915); a follower shifted by x blocks [3570+x, 3915+x).
-    key = "section/S1/T1@1/T3@1"
+    key = "section/S1/T1#1/T3#1"
     assert key not in conflicts(run(follower(minimal(), "T1", "T3", 345)))
     conflict = conflicts(run(follower(minimal(), "T1", "T3", 344)))[key]
     assert conflict["kind"] == "HEADWAY"
     assert conflict["deficit_s"] == 1
     assert conflict["gap_s"] == 0
-    assert conflict["first"] == {"train": "T1", "position": "1"}
+    assert conflict["first"] == {"train": "T1", "position": "1", "occurrence": 1}
     assert conflict["first_interval"] == [3570, 3915]
     assert conflict["second_interval"] == [3914, 4259]
 
 
 def test_opposing_movement_boundary_includes_reversal_margin() -> None:
     # T2 blocks S1 over [5670−y, 6015−y) in the opposite direction; gap 60.
-    key = "section/S1/T1@1/T2@3"
+    key = "section/S1/T1#1/T2#1"
     assert key not in conflicts(run(shift_train(minimal(), "T2", -1695)))
     conflict = conflicts(run(shift_train(minimal(), "T2", -1696)))[key]
     assert conflict["kind"] == "OPPOSING_MOVEMENT"
@@ -119,18 +119,18 @@ def test_invalid_overtaking() -> None:
     path = data["trains"]["T3"]["path"]
     path[0]["dep"] = 3650  # leaves A after T1 ...
     path[2]["arr"] = 3890  # ... and reaches H before it
-    conflict = conflicts(run(data))["section/S1/T1@1/T3@1"]
+    conflict = conflicts(run(data))["section/S1/T1#1/T3#1"]
     assert conflict["kind"] == "INVALID_OVERTAKING"
 
 
 def test_simultaneous_events_conflict_and_order_by_train() -> None:
     result = run(follower(minimal(), "T1", "T3", 0))
-    conflict = conflicts(result)["zone/A.T/T1@0:c/T3@0:c"]
+    conflict = conflicts(result)["zone/A.T/T1#1/T3#1"]
     assert conflict["kind"] == "ROUTE_CONFLICT"
     assert conflict["first"]["train"] == "T1"
     assert conflict["first_interval"] == conflict["second_interval"] == [3570, 3620]
     assert conflict["deficit_s"] == 50
-    assert conflicts(result)["station_track/A.1/T1@0/T3@0"]["kind"] == "PLATFORM_OCCUPATION"
+    assert conflicts(result)["station_track/A.1/T1#1/T3#1"]["kind"] == "PLATFORM_OCCUPATION"
 
 
 def test_track_without_platform_is_track_occupation() -> None:
@@ -140,7 +140,7 @@ def test_track_without_platform_is_track_occupation() -> None:
             follower(data, "T1", "T3", 0)
         first = data["trains"][tid]["path"][0]
         first["track"], first["activity"] = "A.2", "operational"
-    assert conflicts(run(data))["station_track/A.2/T1@0/T3@0"]["kind"] == "TRACK_OCCUPATION"
+    assert conflicts(run(data))["station_track/A.2/T1#1/T3#1"]["kind"] == "TRACK_OCCUPATION"
 
 
 def test_conflict_identity_is_independent_of_scheduled_order() -> None:
@@ -148,11 +148,11 @@ def test_conflict_identity_is_independent_of_scheduled_order() -> None:
     # pair of visits stays in conflict, under the same key, in reverse order.
     behind = conflicts(run(follower(minimal(), "T1", "T3", 200)))
     ahead = conflicts(run(follower(minimal(), "T1", "T3", -200)))
-    key = "section/S1/T1@1/T3@1"
+    key = "section/S1/T1#1/T3#1"
     assert behind[key]["first"]["train"] == "T1"
     assert ahead[key]["first"]["train"] == "T3"
-    pair = {k for k in behind if "T1@" in k and "T3@" in k}
-    assert pair == {k for k in ahead if "T1@" in k and "T3@" in k}
+    pair = {k for k in behind if "T1#" in k and "T3#" in k}
+    assert pair == {k for k in ahead if "T1#" in k and "T3#" in k}
     assert key in pair
 
 
@@ -170,7 +170,7 @@ def test_turnback_reoccupation_is_self_reoccupation() -> None:
     data["trains"]["T2"]["path"][0]["dep"] = 4300
     data["trains"]["T2"]["path"][2]["arr"] = data["trains"]["T2"]["path"][2]["dep"] = 4600
     result = run(data)
-    zone = conflicts(result)["zone/B.T/T1@3:c/T2@0:c"]
+    zone = conflicts(result)["zone/B.T/T1#1/T2#1"]
     assert zone["kind"] == "SELF_REOCCUPATION"
     assert zone["deficit_s"] == 10
     assert ("MIN_TURNAROUND", "T1", "4", None, "TB1", 260) in findings(result)
@@ -292,7 +292,7 @@ def test_circular_route_revisits_are_separate_visits() -> None:
     data["trains"]["L"]["path"][6]["arr"] = 1110
     data["trains"]["L"]["path"][6]["dep"] = 1200
     result = run(data)
-    assert conflicts(result)["station_track/P.1/L@0/L@6"]["kind"] == "SELF_REOCCUPATION"
+    assert conflicts(result)["station_track/P.1/L#1/L#2"]["kind"] == "SELF_REOCCUPATION"
 
 
 def _reversing(activity: str, dwell_until: int) -> dict[str, Any]:
@@ -313,11 +313,11 @@ def _reversing(activity: str, dwell_until: int) -> dict[str, Any]:
 def test_intermediate_reversal_reoccupies_section_and_zone() -> None:
     result = run(_reversing("passenger", 1400))
     # PQ: [970, 1315) forward, then [1370, 1715) reverse; gap 60 → 5 s short.
-    conflict = conflicts(result)["section/PQ/L@1/L@3"]
+    conflict = conflicts(result)["section/PQ/L#1/L#2"]
     assert conflict["kind"] == "SELF_REOCCUPATION"
     assert conflict["deficit_s"] == 5
     # Both passages use connection Q.w and its zone, 100 s apart: clear.
-    assert "zone/Q.W/L@1:c/L@2:c" not in conflicts(result)
+    assert "zone/Q.W/L#1/L#2" not in conflicts(result)
     assert ("MIN_REVERSAL", "L", "2", None, None, 80) in findings(result)
 
 
@@ -326,10 +326,15 @@ def test_intermediate_reversal_with_enough_time_is_feasible() -> None:
     assert run(data)["verdict"] == "FEASIBLE"
 
 
-def test_pass_through_the_same_end_fails_min_reversal() -> None:
-    result = run(_reversing("pass", 1300))
-    assert ("MIN_REVERSAL", "L", "2", None, None, 180) in findings(result)
-    assert conflicts(result)["zone/Q.W/L@1:c/L@2:c"]["kind"] == "SELF_REOCCUPATION"
+@pytest.mark.parametrize("min_reversal", [0, 180])
+def test_pass_through_the_same_end_is_a_pass_reversal(min_reversal: int) -> None:
+    data = _reversing("pass", 1300)
+    data["stock_types"]["EMU"]["min_reversal_s"] = min_reversal
+    result = run(data)
+    rows = findings(result)
+    assert ("PASS_REVERSAL", "L", "2", None, None, None) in rows
+    assert not any(r[0] == "MIN_REVERSAL" for r in rows)
+    assert conflicts(result)["zone/Q.W/L#1/L#2"]["kind"] == "SELF_REOCCUPATION"
 
 
 def test_section_entered_and_left_through_the_same_end() -> None:
@@ -359,7 +364,7 @@ def test_section_entered_and_left_through_the_same_end() -> None:
     # ... and the conservative reversal gap applies against other trains:
     # L blocks PQ over [970, 1315); M from 1770.
     shifted = shift_train(copy.deepcopy(data), "M", 1315 + 60 - 1771)
-    conflict = conflicts(run(shifted))["section/PQ/L@1/M@1"]
+    conflict = conflicts(run(shifted))["section/PQ/L#1/M#1"]
     assert (conflict["kind"], conflict["gap_s"], conflict["deficit_s"]) == ("HEADWAY", 60, 1)
 
 
@@ -390,7 +395,7 @@ def test_unknown_section_direction_uses_reversal_gap() -> None:
     # T1 blocks S1 over [3570, 3915) in an unknown direction. A same-direction
     # follower then needs the reversal gap as well.
     data = follower(data, "T1", "T3", 345)
-    conflict = conflicts(run(data))["section/S1/T1@1/T3@1"]
+    conflict = conflicts(run(data))["section/S1/T1#1/T3#1"]
     assert (conflict["kind"], conflict["gap_s"], conflict["deficit_s"]) == ("HEADWAY", 60, 60)
 
 
@@ -456,7 +461,7 @@ def test_overnight_service_is_not_wrapped() -> None:
     for tid in data["trains"]:
         shift_train(data, tid, 83_000)  # T1 runs 23:40 → 24:21
     result = run(data)
-    conflict = conflicts(result)["section/S1/T1@1/T3@1"]
+    conflict = conflicts(result)["section/S1/T1#1/T3#1"]
     assert conflict["first_interval"] == [86_570, 86_915]
     assert conflict["deficit_s"] == 1
     assert result["findings"] == []
@@ -610,3 +615,80 @@ def test_every_operational_code_in_the_rules_is_exercised_here() -> None:
     exercised = set(re.findall(r'"([A-Z][A-Z_]{3,})"', source))
     assert documented
     assert documented - exercised == set()
+
+
+# --- identity across path edits, shared occupations, units ---------------------------
+
+
+def _loop_pair(detour: bool) -> dict[str, Any]:
+    """L runs to R.1 via Q; M follows it out of Q.1 too closely.
+
+    With ``detour``, L starts one station earlier, which inserts two path
+    elements in front of its Q.1 and QR visits.
+    """
+    data = triangle()
+    head = (
+        [call("r0", "R.1", "passenger", 600, 700), sec("RP"), call("p", "P.1", "pass", 1000, 1000)]
+        if detour
+        else [call("p", "P.1", "passenger", 900, 1000)]
+    )
+    data["trains"]["L"] = train(
+        [
+            *head,
+            sec("PQ"),
+            call("q", "Q.1", "pass", 1300, 1300),
+            sec("QR"),
+            call("r", "R.1", "passenger", 1600, 1700),
+        ]
+    )
+    data["trains"]["M"] = train(
+        [
+            call("q", "Q.1", "passenger", 1250, 1350),
+            sec("QR"),
+            call("r", "R.1", "passenger", 1700, 1800),
+        ]
+    )
+    return data
+
+
+def test_conflict_keys_survive_insertions_earlier_in_the_path() -> None:
+    direct, detour = run(_loop_pair(False)), run(_loop_pair(True))
+    for key in ("section/QR/L#1/M#1", "station_track/Q.1/L#1/M#1"):
+        assert key in conflicts(direct)
+        assert key in conflicts(detour)
+    # Positions moved by two elements; the keys did not.
+    assert conflicts(direct)["section/QR/L#1/M#1"]["first"]["position"] == "3"
+    assert conflicts(detour)["section/QR/L#1/M#1"]["first"]["position"] == "5"
+    # Documented limitation: the detour adds an earlier visit of L to R.1, so
+    # its final R.1 visit is now the second occurrence.
+    assert "station_track/R.1/L#1/M#1" in conflicts(direct)
+    assert "station_track/R.1/L#2/M#1" in conflicts(detour)
+
+
+def test_merged_turnback_occupation_names_both_services() -> None:
+    data = follower(tb(), "T1", "T3", 500)
+    data["trains"]["T3"]["path"][-1]["dep"] = 5300
+    data["disruptions"]["X"] = {
+        "kind": "closure",
+        "resource": {"kind": "station_track", "id": "B.1"},
+        "window": {"start": 5000, "end": 5100},
+    }
+    report = validate(validate_data(data)).to_json()
+    conflict = next(c for c in report["conflicts"] if c["key"] == "station_track/B.1/T1#1/T3#1")
+    sides = {c["train"]: c["services"] for c in (conflict["first"], conflict["second"])}
+    assert sides == {"T1": ["T1", "T2"], "T3": ["T3"]}
+    closed = {
+        (f["train"], tuple(f["services"]))
+        for f in report["findings"]
+        if f["code"] == "CLOSED_RESOURCE"
+    }
+    assert ("T1", ("T1", "T2")) in closed
+    assert ("T3", ("T3",)) in closed
+
+
+def test_length_deficits_are_in_metres_and_timing_deficits_in_seconds() -> None:
+    data = minimal()
+    data["stock_types"]["EMU"]["length_m"] = 150
+    data["trains"]["T1"]["path"][2]["min_dwell_s"] = 61
+    units = {(f["code"], f["deficit"], f["unit"]) for f in run(data)["findings"]}
+    assert units == {("PLATFORM_TOO_SHORT", 30, "m"), ("MIN_DWELL", 1, "s")}

@@ -8,10 +8,16 @@ from __future__ import annotations
 
 import itertools
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
-from switchyard.engine.result import ResourceKind, VisitId, element_position, passage_position
+from switchyard.engine.result import (
+    ResourceKind,
+    VisitId,
+    element_position,
+    passage_position,
+    position_order,
+)
 from switchyard.engine.running_time import minimum_traversal_s
 from switchyard.engine.timing import proportional_boundaries
 from switchyard.model.schema import (
@@ -91,6 +97,10 @@ class Visit:
     end: int
     orientation: Orientation
     chain: int
+    # §6.6: this is the train's n-th visit to the resource, in position order.
+    occurrence: int = 0
+    # The outbound train of a merged turnback visit (§7.2), which shares it.
+    continuation: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,11 +123,11 @@ def section_orientation(entry: End | None, exit_: End | None) -> Orientation:
     return None
 
 
-def call_reverses(call: CallElement, entry: End | None, exit_: End | None) -> bool:
-    """§4.4: whether an intermediate call reverses."""
+def stop_reverses(entry: End | None, exit_: End | None) -> bool:
+    """§4.4: whether an intermediate stop reverses; an unknown end counts as reversing."""
     if entry is not None and exit_ is not None:
         return entry == exit_
-    return call.activity != "pass"
+    return True
 
 
 def compile_scenario(scenario: Scenario) -> Compiled:
@@ -294,64 +304,83 @@ def _legs(
 def _visits(
     scenario: Scenario, trains: Mapping[str, CompiledTrain], chains: Mapping[str, int]
 ) -> list[Visit]:
-    infra = scenario.infrastructure
     visits: list[Visit] = []
     for train in trains.values():
-        chain = chains[train.id]
-        merged_first = False
-        if train.outbound_turnback is not None:
-            inbound = trains[train.outbound_turnback[1].inbound]
-            merged_first = inbound.elements[-1].ref == train.elements[0].ref
-        for element in train.elements:
-            low, high = min(element.t_in, element.t_out), max(element.t_in, element.t_out)
-            if element.kind == "section":
-                section = infra.sections[element.ref]
-                visits.append(
-                    Visit(
-                        "section",
-                        element.ref,
-                        VisitId(train.id, element_position(element.index)),
-                        element.t_in,
-                        element.t_out,
-                        low - section.approach_s,
-                        high + section.release_s,
-                        section_orientation(element.entry, element.exit),
-                        chain,
-                    )
+        own = _train_visits(scenario, trains, train, chains[train.id])
+        own.sort(key=lambda v: position_order(v.id.position))
+        seen: dict[tuple[str, str], int] = {}
+        for visit in own:
+            resource = (visit.resource_kind, visit.resource_id)
+            seen[resource] = seen.get(resource, 0) + 1
+            visits.append(replace(visit, occurrence=seen[resource]))
+    return visits
+
+
+def _train_visits(
+    scenario: Scenario, trains: Mapping[str, CompiledTrain], train: CompiledTrain, chain: int
+) -> list[Visit]:
+    infra = scenario.infrastructure
+    visits: list[Visit] = []
+    merged_first = False
+    continuation = None
+    if train.inbound_turnback is not None:
+        outbound = trains[train.inbound_turnback[1].outbound]
+        if outbound.elements[0].ref == train.elements[-1].ref:
+            continuation = outbound.id
+    if train.outbound_turnback is not None:
+        inbound = trains[train.outbound_turnback[1].inbound]
+        merged_first = inbound.elements[-1].ref == train.elements[0].ref
+    for element in train.elements:
+        low, high = min(element.t_in, element.t_out), max(element.t_in, element.t_out)
+        if element.kind == "section":
+            section = infra.sections[element.ref]
+            visits.append(
+                Visit(
+                    "section",
+                    element.ref,
+                    VisitId(train.id, element_position(element.index)),
+                    element.t_in,
+                    element.t_out,
+                    low - section.approach_s,
+                    high + section.release_s,
+                    section_orientation(element.entry, element.exit),
+                    chain,
                 )
-            elif not (element.index == 0 and merged_first):
-                # The first call of a same-track turnback is merged into the
-                # inbound train's last call, which already spans both (§7.2).
-                track = infra.station_tracks[element.ref]
-                visits.append(
-                    Visit(
-                        "station_track",
-                        element.ref,
-                        VisitId(train.id, element_position(element.index)),
-                        element.t_in,
-                        element.t_out,
-                        low - track.approach_s,
-                        high + track.release_s,
-                        None,
-                        chain,
-                    )
+            )
+        elif not (element.index == 0 and merged_first):
+            # The first call of a same-track turnback is merged into the
+            # inbound train's last call, which already spans both (§7.2).
+            track = infra.station_tracks[element.ref]
+            visits.append(
+                Visit(
+                    "station_track",
+                    element.ref,
+                    VisitId(train.id, element_position(element.index)),
+                    element.t_in,
+                    element.t_out,
+                    low - track.approach_s,
+                    high + track.release_s,
+                    None,
+                    chain,
+                    continuation=continuation if element.index == len(train.elements) - 1 else None,
                 )
-        for i, passage in enumerate(train.passages):
-            if passage is None:
-                continue
-            t = train.elements[i].t_out
-            for zone in passage.zones:
-                visits.append(
-                    Visit(
-                        "zone",
-                        zone,
-                        VisitId(train.id, passage_position(i)),
-                        t,
-                        t,
-                        t - passage.approach_s,
-                        t + passage.release_s,
-                        None,
-                        chain,
-                    )
+            )
+    for i, passage in enumerate(train.passages):
+        if passage is None:
+            continue
+        t = train.elements[i].t_out
+        for zone in passage.zones:
+            visits.append(
+                Visit(
+                    "zone",
+                    zone,
+                    VisitId(train.id, passage_position(i)),
+                    t,
+                    t,
+                    t - passage.approach_s,
+                    t + passage.release_s,
+                    None,
+                    chain,
                 )
+            )
     return visits

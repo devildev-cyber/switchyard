@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from switchyard.engine.compile import Visit
-from switchyard.engine.result import Conflict, position_order
+from switchyard.engine.result import Conflict, Side, position_order
 from switchyard.model.schema import Infrastructure
 
 
@@ -77,9 +77,9 @@ def _conflict(first: Visit, second: Visit, gap: int, infra: Infrastructure) -> C
         kind=classify(first, second, infra),
         resource_kind=first.resource_kind,
         resource_id=first.resource_id,
-        first=first.id,
+        first=Side(first.id.train, first.id.position, first.occurrence),
         first_interval=(first.start, first.end),
-        second=second.id,
+        second=Side(second.id.train, second.id.position, second.occurrence),
         second_interval=(second.start, second.end),
         gap_s=gap,
         deficit_s=first.end + gap - second.start,

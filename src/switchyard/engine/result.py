@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 Verdict = Literal["FEASIBLE", "CONFLICTED", "INCOMPLETE"]
 ResourceKind = Literal["section", "station_track", "zone"]
+Unit = Literal["s", "m"]
 
 
 def element_position(index: int) -> str:
@@ -36,8 +37,17 @@ class VisitId:
     def sort_key(self) -> tuple[str, int]:
         return (self.train, position_order(self.position))
 
+
+@dataclass(frozen=True, slots=True)
+class Side:
+    """One visit of a conflicting pair: its identity and occurrence number (§6.6)."""
+
+    train: str
+    position: str
+    occurrence: int
+
     def to_json(self) -> dict[str, Any]:
-        return {"train": self.train, "position": self.position}
+        return {"train": self.train, "position": self.position, "occurrence": self.occurrence}
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,9 +57,9 @@ class Conflict:
     kind: str
     resource_kind: ResourceKind
     resource_id: str
-    first: VisitId
+    first: Side
     first_interval: tuple[int, int]
-    second: VisitId
+    second: Side
     second_interval: tuple[int, int]
     gap_s: int
     deficit_s: int
@@ -57,10 +67,10 @@ class Conflict:
     @property
     def key(self) -> str:
         """Stable identity, independent of times, kind and scheduled order (§6.6)."""
-        low, high = sorted((self.first, self.second), key=VisitId.sort_key)
+        low, high = sorted((self.first, self.second), key=lambda s: (s.train, s.occurrence))
         return (
             f"{self.resource_kind}/{self.resource_id}/"
-            f"{low.train}@{low.position}/{high.train}@{high.position}"
+            f"{low.train}#{low.occurrence}/{high.train}#{high.occurrence}"
         )
 
     def to_json(self) -> dict[str, Any]:
@@ -86,7 +96,12 @@ class Finding:
     position: str | None
     event: Literal["arr", "dep"] | None = None
     ref: str | None = None
-    deficit_s: int | None = None
+    deficit: int | None = None
+    unit: Unit | None = None
+
+    def __post_init__(self) -> None:
+        if (self.deficit is None) != (self.unit is None):
+            raise ValueError("a deficit needs a unit and a unit needs a deficit")
 
     def sort_key(self) -> tuple[Any, ...]:
         return (
@@ -104,7 +119,8 @@ class Finding:
             "position": self.position,
             "event": self.event,
             "ref": self.ref,
-            "deficit_s": self.deficit_s,
+            "deficit": self.deficit,
+            "unit": self.unit,
         }
 
 

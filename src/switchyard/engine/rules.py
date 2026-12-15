@@ -6,8 +6,8 @@ from switchyard.engine.compile import (
     Compiled,
     CompiledTrain,
     Visit,
-    call_reverses,
     section_orientation,
+    stop_reverses,
 )
 from switchyard.engine.result import CoverageItem, Finding, element_position, passage_position
 from switchyard.model.schema import CallElement, Closure, Delay, Scenario
@@ -79,13 +79,20 @@ def _call_rules(scenario: Scenario, train: CompiledTrain, findings: list[Finding
                         "TRAIN_TOO_LONG",
                         train.id,
                         position,
-                        deficit_s=length - track.usable_length_m,
+                        deficit=length - track.usable_length_m,
+                        unit="m",
                     )
                 )
             dwell = element.t_out - element.t_in
             if dwell < call.min_dwell_s:
                 findings.append(
-                    Finding("MIN_DWELL", train.id, position, deficit_s=call.min_dwell_s - dwell)
+                    Finding(
+                        "MIN_DWELL",
+                        train.id,
+                        position,
+                        deficit=call.min_dwell_s - dwell,
+                        unit="s",
+                    )
                 )
         if call.activity == "passenger":
             if track.platform is None:
@@ -96,7 +103,8 @@ def _call_rules(scenario: Scenario, train: CompiledTrain, findings: list[Finding
                         "PLATFORM_TOO_SHORT",
                         train.id,
                         position,
-                        deficit_s=length - track.platform.length_m,
+                        deficit=length - track.platform.length_m,
+                        unit="m",
                     )
                 )
         for event, value in (("arr", call.arr), ("dep", call.dep)):
@@ -113,10 +121,14 @@ def _call_rules(scenario: Scenario, train: CompiledTrain, findings: list[Finding
                     "INVALID_INTERVAL",
                     train.id,
                     position,
-                    deficit_s=element.t_in - element.t_out,
+                    deficit=element.t_in - element.t_out,
+                    unit="s",
                 )
             )
-        if 0 < element.index < last and call_reverses(call, element.entry, element.exit):
+        if 0 < element.index < last and call.activity == "pass":
+            if element.entry is not None and element.entry == element.exit:
+                findings.append(Finding("PASS_REVERSAL", train.id, position))
+        elif 0 < element.index < last and stop_reverses(element.entry, element.exit):
             dwell = element.t_out - element.t_in
             if dwell < train.stock.min_reversal_s:
                 findings.append(
@@ -124,7 +136,8 @@ def _call_rules(scenario: Scenario, train: CompiledTrain, findings: list[Finding
                         "MIN_REVERSAL",
                         train.id,
                         position,
-                        deficit_s=train.stock.min_reversal_s - dwell,
+                        deficit=train.stock.min_reversal_s - dwell,
+                        unit="s",
                     )
                 )
 
@@ -139,7 +152,8 @@ def _timing_rules(train: CompiledTrain, findings: list[Finding]) -> None:
                     "MIN_RUNNING_TIME",
                     train.id,
                     element_position(leg.dep_index),
-                    deficit_s=leg.minimum_s - run,
+                    deficit=leg.minimum_s - run,
+                    unit="s",
                 )
             )
     for element in train.elements:
@@ -149,7 +163,8 @@ def _timing_rules(train: CompiledTrain, findings: list[Finding]) -> None:
                     "INVALID_INTERVAL",
                     train.id,
                     element_position(element.index),
-                    deficit_s=element.t_in - element.t_out + 1,
+                    deficit=element.t_in - element.t_out + 1,
+                    unit="s",
                 )
             )
 
@@ -181,7 +196,8 @@ def _turnback_rules(compiled: Compiled, findings: list[Finding]) -> None:
                     inbound.id,
                     position,
                     ref=tb_id,
-                    deficit_s=required - (departure - arrival),
+                    deficit=required - (departure - arrival),
+                    unit="s",
                 )
             )
         if departure < arrival:
@@ -191,7 +207,8 @@ def _turnback_rules(compiled: Compiled, findings: list[Finding]) -> None:
                     inbound.id,
                     position,
                     ref=tb_id,
-                    deficit_s=arrival - departure,
+                    deficit=arrival - departure,
+                    unit="s",
                 )
             )
 
@@ -231,6 +248,7 @@ def _delays(scenario: Scenario, findings: list[Finding]) -> None:
                         element_position(i),
                         event=delay.event,
                         ref=did,
-                        deficit_s=delay.not_before - value,
+                        deficit=delay.not_before - value,
+                        unit="s",
                     )
                 )

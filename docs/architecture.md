@@ -591,3 +591,11 @@ Not part of the first release:
   conflict. This covers joining, splitting and sectored platforms.
 - Each scenario covers one operating horizon. Carrying trains in from an
   earlier horizon is not modelled.
+- A conflict zone is local to one end of each element. A conflict area that
+  spans both ends of one element cannot be represented
+  ([rules.md §3](rules.md#3-infrastructure-model)).
+- Conflict keys follow resource occurrences. A path edit that adds or removes
+  an earlier visit of the same train to the same resource renumbers that
+  resource's later occurrences, so a comparison across it may report a
+  persisting conflict as resolved and introduced
+  ([rules.md §6.6](rules.md#66-conflict-identity)).

@@ -60,7 +60,10 @@ def test_pair_rule_matches_the_per_second_grid(p: Visit, q: Visit) -> None:
     if found:
         (conflict,) = found
         first, second = (p, q) if (p.start, "P") <= (q.start, "Q") else (q, p)
-        assert conflict.first == first.id
+        assert (conflict.first.train, conflict.first.position) == (
+            first.id.train,
+            first.id.position,
+        )
         # The deficit is the smallest delay of the second visit that clears the pair.
         delay = conflict.deficit_s
         assert delay > 0
@@ -98,7 +101,10 @@ def test_sweep_equals_all_pairs(raw: list[Visit]) -> None:
         for q in pool[i + 1 :]
         if p.resource_id == q.resource_id and _grid_conflict(p, q, pair_gap(p, q, INFRA))
     }
-    found = {frozenset((c.first, c.second)) for c in detect_conflicts(pool, INFRA)}
+    found = {
+        frozenset(VisitId(s.train, s.position) for s in (c.first, c.second))
+        for c in detect_conflicts(pool, INFRA)
+    }
     assert found == expected
 
 
@@ -209,7 +215,7 @@ def _with_extra_train(draw: Any) -> tuple[dict[str, Any], dict[str, Any]]:
 
 def _involves(key: str, train: str) -> bool:
     _, _, a, b = key.split("/")
-    return train in (a.split("@")[0], b.split("@")[0])
+    return train in (a.split("#")[0], b.split("#")[0])
 
 
 @SETTINGS

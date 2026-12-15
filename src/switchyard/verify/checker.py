@@ -8,7 +8,7 @@ its definition and every pair of visits on a resource is compared.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from switchyard.model.schema import (
@@ -85,6 +85,7 @@ class _Visit:
     start: int
     end: int
     orientation: str | None  # sections only (§4.4)
+    occurrence: int = 0  # n-th visit of this train to this resource (§6.6)
 
     @property
     def order(self) -> tuple[str, int]:
@@ -178,7 +179,11 @@ class _Checker:
         event: str | None = None,
         ref: str | None = None,
         deficit: int | None = None,
+        unit: str | None = None,
     ) -> None:
+        """Record a finding; a deficit is in seconds unless ``unit`` says otherwise (§13)."""
+        if deficit is not None and unit is None:
+            unit = "s"
         self.findings.append(
             {
                 "code": code,
@@ -186,7 +191,8 @@ class _Checker:
                 "position": position,
                 "event": event,
                 "ref": ref,
-                "deficit_s": deficit,
+                "deficit": deficit,
+                "unit": unit,
             }
         )
 
@@ -401,7 +407,11 @@ class _Checker:
             # Length and platform (§9.1).
             if is_stop and stock.length_m > track.usable_length_m:
                 self._finding(
-                    "TRAIN_TOO_LONG", train_id, pos, deficit=stock.length_m - track.usable_length_m
+                    "TRAIN_TOO_LONG",
+                    train_id,
+                    pos,
+                    deficit=stock.length_m - track.usable_length_m,
+                    unit="m",
                 )
             if el.activity == "passenger":
                 if track.platform is None:
@@ -412,6 +422,7 @@ class _Checker:
                         train_id,
                         pos,
                         deficit=stock.length_m - track.platform.length_m,
+                        unit="m",
                     )
 
             # OUTSIDE_HORIZON on stored event times (§9.1).
@@ -426,13 +437,15 @@ class _Checker:
             if is_stop:
                 self._precedence("MIN_DWELL", train_id, pos, arr, dep, el.min_dwell_s)
 
-            # MIN_REVERSAL on every call except first and last (§9.3, §4.4).
-            if (
-                not is_first
-                and not is_last
-                and _call_reverses(el, info.entry_end[i], info.exit_end[i])
-            ):
-                self._precedence("MIN_REVERSAL", train_id, pos, arr, dep, stock.min_reversal_s)
+            # MIN_REVERSAL on every stop except first and last; a pass cannot
+            # reverse at all (§4.4, §9.1, §9.3).
+            if not is_first and not is_last:
+                entry, exit_ = info.entry_end[i], info.exit_end[i]
+                if not is_stop:
+                    if entry is not None and entry == exit_:
+                        self._finding("PASS_REVERSAL", train_id, pos)
+                elif entry is None or exit_ is None or entry == exit_:
+                    self._precedence("MIN_REVERSAL", train_id, pos, arr, dep, stock.min_reversal_s)
 
             # INVALID_INTERVAL for a call that is not a turnback endpoint (§9.2).
             if not tb_endpoint and dep < arr:
@@ -584,6 +597,21 @@ class _Checker:
 
     # --- §6 pair rule ------------------------------------------------------------------
 
+    def _number_occurrences(self) -> None:
+        """Occurrence numbers: the n-th visit of a train to a resource, in position order (§6.6)."""
+        by_train: dict[str, list[_Visit]] = {}
+        for v in self.visits:
+            by_train.setdefault(v.train, []).append(v)
+        numbered: list[_Visit] = []
+        for train_id in sorted(by_train):
+            own = sorted(by_train[train_id], key=lambda v: position_order(v.position))
+            count: dict[tuple[str, str], int] = {}
+            for v in own:
+                resource = (v.resource_kind, v.resource_id)
+                count[resource] = count.get(resource, 0) + 1
+                numbered.append(replace(v, occurrence=count[resource]))
+        self.visits = numbered
+
     def _conflicts(self) -> list[dict[str, Any]]:
         by_resource: dict[tuple[str, str], list[_Visit]] = {}
         for v in self.visits:
@@ -637,15 +665,23 @@ class _Checker:
         first, second = sorted((p, q), key=lambda v: (v.start, v.train, position_order(v.position)))
         deficit = first.end + gap - second.start
         assert deficit > 0
-        a, b = sorted((p, q), key=lambda v: v.order)
-        key = f"{kind}/{rid}/{a.train}@{a.position}/{b.train}@{b.position}"
+        a, b = sorted((p, q), key=lambda v: (v.train, v.occurrence))
+        key = f"{kind}/{rid}/{a.train}#{a.occurrence}/{b.train}#{b.occurrence}"
         return {
             "key": key,
             "kind": self._classify(kind, rid, p, q),
             "resource": {"kind": kind, "id": rid},
-            "first": {"train": first.train, "position": first.position},
+            "first": {
+                "train": first.train,
+                "position": first.position,
+                "occurrence": first.occurrence,
+            },
             "first_interval": [first.start, first.end],
-            "second": {"train": second.train, "position": second.position},
+            "second": {
+                "train": second.train,
+                "position": second.position,
+                "occurrence": second.occurrence,
+            },
             "second_interval": [second.start, second.end],
             "gap_s": gap,
             "deficit_s": deficit,
@@ -661,6 +697,7 @@ class _Checker:
             self._train_rules_and_visits(t)
         for tb_id in sorted(self.s.turnbacks):
             self._turnback(tb_id)
+        self._number_occurrences()
         self._closures_and_delays()
         conflicts = self._conflicts()
 
@@ -716,14 +753,6 @@ def _track_leaving(exit_: str | None) -> str | None:
     if exit_ is None:
         return None
     return AB if exit_ == "b" else BA
-
-
-def _call_reverses(call: CallElement, entry: str | None, exit_: str | None) -> bool:
-    """Whether an intermediate call reverses (§4.4, §10)."""
-    if entry is None or exit_ is None:
-        # A stop with an unknown end is treated as reversing; a pass is not.
-        return call.activity != "pass"
-    return entry == exit_
 
 
 def _linear_visit(

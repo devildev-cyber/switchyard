@@ -9,6 +9,7 @@ from switchyard.model.timefmt import format_time
 _FINDING_TEXT = {
     "PATH_DISCONNECTED": "no connection joins these path elements",
     "INVALID_SECTION_TRAVERSAL": "section entered and left through the same end",
+    "PASS_REVERSAL": "train passes without stopping but leaves through the end it entered",
     "DIRECTION_NOT_PERMITTED": "traversal direction not permitted",
     "TRAIN_TOO_LONG": "train longer than the usable track length",
     "PLATFORM_REQUIRED": "passenger stop at a track without a platform",
@@ -24,14 +25,11 @@ _FINDING_TEXT = {
     "BEFORE_RELEASE": "event earlier than the delay allows",
 }
 
-_UNITS = {"TRAIN_TOO_LONG": "m", "PLATFORM_TOO_SHORT": "m"}
-
 
 def finding_message(finding: Finding) -> str:
     text = _FINDING_TEXT.get(finding.code, finding.code)
-    if finding.deficit_s is not None:
-        unit = _UNITS.get(finding.code, "s")
-        text += f" by {finding.deficit_s} {unit}"
+    if finding.deficit is not None:
+        text += f" by {finding.deficit} {finding.unit}"
     return text
 
 
