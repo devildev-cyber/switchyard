@@ -180,7 +180,7 @@ def test_retime_prepares_an_edit_request_without_committing(
 
 def test_retime_with_a_bom_and_line_breaks_inside_json(client: TestClient) -> None:
     sid = create(client, minimal())
-    text = "﻿train,call,arr,dep\r\nT1,c1,00:51:00,01:00:00\r\n"
+    text = "\ufefftrain,call,arr,dep\r\nT1,c1,00:51:00,01:00:00\r\n"
     response = retime(client, sid, {"base_rev": 1, "label": "x", "csv": text})
     assert response.status_code == 200, response.text
     assert response.json()["operations"][0]["arr"] == 3060
