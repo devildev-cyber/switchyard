@@ -16,8 +16,8 @@ run() {
 
 if [[ "$target" == all || "$target" == python ]]; then
   run uv sync --locked --quiet
-  run uv run ruff check src tests
-  run uv run ruff format --check src tests
+  run uv run ruff check src tests scripts
+  run uv run ruff format --check src tests scripts
   run uv run mypy
   run uv run pytest -q
 fi

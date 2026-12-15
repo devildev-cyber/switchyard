@@ -219,14 +219,20 @@ budget.
 
 ### 4.2 Report
 
-The validation report is deterministic and sorted. It contains:
+The validation report is deterministic and sorted. Its core is the result
+object defined in [rules.md §13](rules.md#13-result-format):
 
-- the document hash and the engine and rules versions;
 - the verdict;
-- conflicts with stable keys and deficits;
+- conflicts, each identified by a key built from the resource and the two
+  visit identities, independent of times and scheduled order;
 - per-train findings;
-- coverage items;
-- derived element times for drawing.
+- coverage items.
+
+The reference checker produces the same core object, and the two are compared
+for equality. The engine's report adds the document hash, the engine and
+rules versions and a human-readable message for each item. Derived element
+times for drawing are exposed by the compiled scenario and are added to the
+API's view geometry in M5.
 
 ---
 
@@ -448,10 +454,11 @@ All geometry comes from the engine. The frontend maps it to pixels.
 | `switchyard generate regional [--seed N] [-o FILE] [--pretty]` | Write a deterministic synthetic scenario |
 | `switchyard check FILE [--json]` | Strict structural validation. Exit status: 0 valid, 1 invalid, 2 usage or file error. |
 | `switchyard canonicalize FILE [-o FILE] [--pretty]` | Rewrite a document in canonical form and print its hash |
+| `switchyard validate FILE [--json]` | Operational validation. Exit status: 0 feasible, 3 conflicted, 4 incomplete, 1 invalid document, 2 usage or file error. |
+| `switchyard verify FILE` | Run the engine and the reference checker and compare their results. Exit status: 0 agreement, 5 disagreement, 1 invalid document, 2 usage or file error. |
 
-Operational validation (`validate`), editing (`apply`), comparison (`diff`),
-export and the reference checker (`verify`) are added as the engine and store
-are built (§11).
+Editing (`apply`), comparison (`diff`) and export are added with the edit
+operations and the store (§11).
 
 ---
 
@@ -463,7 +470,7 @@ are built (§11).
 | Structure | One fixture per structural rule, with the error code and pointer |
 | Rule boundaries | Each rule at its exact boundary, and one second either side |
 | Railway scenarios | Hand-written micro-scenarios: crossings, head-on conflicts, overtaking, turnbacks, flat junctions, midnight, closures, restrictions, broken paths, platform checks, circular revisits |
-| Differential | Randomized documents and edit sequences (Hypothesis); the engine must agree exactly with `switchyard.verify` |
+| Differential | Disturbed hand-written and generated scenarios (Hypothesis): retimed, cloned and rerouted trains, removed connections and turnbacks, changed margins, directions and stock, disruptions. The engine must agree exactly with `switchyard.verify` |
 | Metamorphic | See below |
 | Persistence | See below |
 | API | Contract tests, the shared malformed-document corpus through raw-body parsing, host, token and CORS checks, post-commit validation failure |
@@ -475,8 +482,9 @@ Metamorphic properties:
 
 - shifting all times across midnight shifts the conflicts with them;
 - renaming or reordering entities changes nothing else;
-- adding a train never removes other conflicts;
-- increasing any margin never removes a conflict;
+- adding a train never removes or changes another conflict or finding, and
+  every new one involves the added train;
+- increasing any margin never removes a conflict or changes its kind;
 - an edit followed by its undo restores the hash.
 
 Persistence properties:
@@ -537,8 +545,8 @@ instances.
 |---|---|
 | M0 | Repository, license, toolchains, locked dependencies, check script, documentation |
 | M1 | Document model: strict parser, canonical JSON, schema, structural validation, time formatting, running-time function, deterministic synthetic regional network, `generate`, `check` and `canonicalize` |
-| M2 | Engine: derived times, visits, per-train rules, conflict detection, classification, coverage and verdict; the reference checker with differential, metamorphic and boundary suites |
-| M3 | Disruptions, edit operations, track and path alternatives, comparison; CLI `validate`, `apply`, `diff`, `verify` |
+| M2 | Deeply immutable documents. Engine: derived times, visits, per-train rules including disruptions, conflict detection, classification, coverage and verdict. The reference checker with differential, metamorphic and boundary suites. CLI `validate` and `verify`; benchmark script |
+| M3 | Edit operations, track and path alternatives, comparison; CLI `apply`, `diff` |
 | M4 | SQLite store: revisions, branching, undo and redo, optimistic concurrency, validation cache |
 | M5 | Local API with raw-body strict parsing, previews, view geometry, security measures and generated types |
 | M6 | Workbench UI: inspector, time-distance diagram, occupation chart, schematic, compare view, editing |

@@ -1,6 +1,9 @@
 """Command-line interface.
 
 Exit status: 0 success, 1 invalid document, 2 usage or file error.
+``validate`` also returns 3 for a conflicted and 4 for an incomplete
+timetable; ``verify`` returns 5 when the engine and the reference checker
+disagree.
 """
 
 from __future__ import annotations
@@ -8,10 +11,12 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
 from switchyard import __version__
+from switchyard.engine import validate
 from switchyard.model import (
     InvalidDocument,
     Scenario,
@@ -22,10 +27,16 @@ from switchyard.model import (
 )
 from switchyard.model.timefmt import format_time
 from switchyard.synth import generate_regional
+from switchyard.verify import check
 
 EXIT_OK = 0
 EXIT_INVALID = 1
 EXIT_USAGE = 2
+EXIT_CONFLICTED = 3
+EXIT_INCOMPLETE = 4
+EXIT_DISAGREE = 5
+
+_VERDICT_EXIT = {"FEASIBLE": EXIT_OK, "CONFLICTED": EXIT_CONFLICTED, "INCOMPLETE": EXIT_INCOMPLETE}
 
 _GENERATORS = {"regional": generate_regional}
 
@@ -103,6 +114,84 @@ def _cmd_check(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _load_or_report(path: str) -> Scenario | None:
+    """Parse a document; print its issues to standard error if it is invalid."""
+    try:
+        return parse_document(_read(path))
+    except InvalidDocument as exc:
+        print(f"switchyard: invalid document: {len(exc.issues)} issue(s)", file=sys.stderr)
+        for issue in exc.issues:
+            pointer = issue.pointer if issue.pointer is not None else "-"
+            print(f"  {issue.code}  {pointer}  {issue.message}", file=sys.stderr)
+        return None
+
+
+def _interval(interval: Sequence[int]) -> str:
+    return f"{format_time(interval[0])}–{format_time(interval[1])}"
+
+
+def _cmd_validate(args: argparse.Namespace) -> int:
+    scenario = _load_or_report(args.file)
+    if scenario is None:
+        return EXIT_INVALID
+    report = validate(scenario).to_json()
+    if args.json:
+        _write(None, json.dumps(report, indent=2, ensure_ascii=False).encode() + b"\n")
+        return _VERDICT_EXIT[report["verdict"]]
+    lines = [
+        f"{report['verdict']}: {len(report['conflicts'])} conflict(s), "
+        f"{len(report['findings'])} finding(s), {len(report['coverage'])} unchecked item(s)",
+        f"  sha256 {report['document_hash']}",
+    ]
+    for c in report["conflicts"]:
+        first, second = c["first"], c["second"]
+        lines.append(
+            f"  {c['kind']}  {c['resource']['kind']} {c['resource']['id']}  "
+            f"{first['train']}@{first['position']} {_interval(c['first_interval'])}  "
+            f"{second['train']}@{second['position']} {_interval(c['second_interval'])}  "
+            f"deficit {c['deficit_s']} s"
+        )
+    for f in report["findings"]:
+        where = f"{f['train']}@{f['position']}" + (f" {f['event']}" if f["event"] else "")
+        ref = f" [{f['ref']}]" if f["ref"] else ""
+        lines.append(f"  {f['code']}  {where}{ref}  {f['message']}")
+    for item in report["coverage"]:
+        lines.append(f"  {item['code']}  {item['train']}@{item['position']}  {item['message']}")
+    _write(None, ("\n".join(lines) + "\n").encode())
+    return _VERDICT_EXIT[report["verdict"]]
+
+
+def _cmd_verify(args: argparse.Namespace) -> int:
+    scenario = _load_or_report(args.file)
+    if scenario is None:
+        return EXIT_INVALID
+    started = time.perf_counter()
+    engine = validate(scenario).result.to_json()
+    engine_s = time.perf_counter() - started
+    started = time.perf_counter()
+    reference = check(scenario)
+    reference_s = time.perf_counter() - started
+    timing = f"engine {engine_s * 1000:.1f} ms, reference {reference_s * 1000:.1f} ms"
+    if engine == reference:
+        print(
+            f"agree: {engine['verdict']}, {len(engine['conflicts'])} conflict(s), "
+            f"{len(engine['findings'])} finding(s), {len(engine['coverage'])} unchecked "
+            f"item(s) ({timing})"
+        )
+        return EXIT_OK
+    print(f"disagree ({timing})")
+    if engine["verdict"] != reference["verdict"]:
+        print(f"  verdict: engine {engine['verdict']}, reference {reference['verdict']}")
+    for part in ("conflicts", "findings", "coverage"):
+        ours = [json.dumps(x, sort_keys=True) for x in engine[part]]
+        theirs = [json.dumps(x, sort_keys=True) for x in reference[part]]
+        for item in sorted(set(ours) - set(theirs)):
+            print(f"  {part}, engine only: {item}")
+        for item in sorted(set(theirs) - set(ours)):
+            print(f"  {part}, reference only: {item}")
+    return EXIT_DISAGREE
+
+
 def _cmd_canonicalize(args: argparse.Namespace) -> int:
     try:
         scenario = parse_document(_read(args.file))
@@ -140,6 +229,17 @@ def build_parser() -> argparse.ArgumentParser:
     canonicalize.add_argument("-o", "--output", help="output file (default: standard output)")
     canonicalize.add_argument("--pretty", action="store_true", help="indented output")
     canonicalize.set_defaults(handler=_cmd_canonicalize)
+
+    validate_cmd = commands.add_parser("validate", help="check a timetable against the rules")
+    validate_cmd.add_argument("file", help="scenario document, or - for standard input")
+    validate_cmd.add_argument("--json", action="store_true", help="machine-readable report")
+    validate_cmd.set_defaults(handler=_cmd_validate)
+
+    verify_cmd = commands.add_parser(
+        "verify", help="compare the engine with the independent reference checker"
+    )
+    verify_cmd.add_argument("file", help="scenario document, or - for standard input")
+    verify_cmd.set_defaults(handler=_cmd_verify)
     return parser
 
 

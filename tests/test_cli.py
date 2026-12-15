@@ -82,3 +82,64 @@ def test_unknown_command_is_a_usage_error() -> None:
     with pytest.raises(SystemExit) as info:
         main(["frobnicate"])
     assert info.value.code == EXIT_USAGE
+
+
+def test_validate_exit_status_follows_the_verdict(
+    workdir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from switchyard.cli import EXIT_CONFLICTED, EXIT_INCOMPLETE
+
+    path = workdir / "scenario.json"
+    path.write_bytes(encode(minimal()))
+    assert main(["validate", str(path)]) == EXIT_OK
+    assert capsys.readouterr().out.startswith("FEASIBLE: 0 conflict(s)")
+
+    data = minimal()
+    data["trains"]["T3"] = data["trains"]["T1"]
+    path.write_bytes(encode(data))
+    assert main(["validate", str(path)]) == EXIT_CONFLICTED
+    assert (
+        "PLATFORM_OCCUPATION  station_track A.1  T1@0 00:49:30–01:00:30" in capsys.readouterr().out
+    )
+    assert main(["validate", "--json", str(path)]) == EXIT_CONFLICTED
+    report = json.loads(capsys.readouterr().out)
+    assert report["verdict"] == "CONFLICTED"
+    assert all("message" in c for c in report["conflicts"])
+
+    del data["infrastructure"]["connections"]["H.r1"]
+    path.write_bytes(encode(data))
+    assert main(["validate", str(path)]) == EXIT_INCOMPLETE
+
+
+def test_validate_and_verify_reject_invalid_documents(
+    workdir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = workdir / "bad.json"
+    path.write_bytes(b'{"format": "switchyard.scenario", "format_version": 1}')
+    assert main(["validate", str(path)]) == EXIT_INVALID
+    assert main(["verify", str(path)]) == EXIT_INVALID
+    assert "schema.missing" in capsys.readouterr().err
+
+
+def test_verify_reports_agreement(workdir: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = workdir / "regional.json"
+    assert main(["generate", "regional", "-o", str(path)]) == EXIT_OK
+    assert main(["verify", str(path)]) == EXIT_OK
+    assert capsys.readouterr().out.startswith("agree: FEASIBLE, 0 conflict(s)")
+
+
+def test_verify_reports_disagreement(
+    workdir: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import switchyard.cli as cli
+    from switchyard.cli import EXIT_DISAGREE
+
+    path = workdir / "scenario.json"
+    path.write_bytes(encode(minimal()))
+
+    def wrong(scenario: object) -> dict[str, object]:
+        return {"verdict": "CONFLICTED", "conflicts": [], "findings": [], "coverage": []}
+
+    monkeypatch.setattr(cli, "check", wrong)
+    assert main(["verify", str(path)]) == EXIT_DISAGREE
+    assert "verdict: engine FEASIBLE, reference CONFLICTED" in capsys.readouterr().out

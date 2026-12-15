@@ -22,16 +22,21 @@ and does not certify safety.
 
 ## Status
 
-Switchyard is in early development. The scenario document model works:
+Switchyard is in early development. These parts work:
 
-- strict parsing;
-- canonical serialization;
-- structural validation;
+- the scenario document model: strict parsing, canonical serialization,
+  structural validation and deeply immutable documents;
+- the validation engine: derived block times, occupations, per-train rules,
+  disruptions, conflict detection and classification, validation coverage and
+  a verdict;
+- an independent reference checker, written separately from the engine from
+  the rules text, whose results must match the engine's exactly;
 - a deterministic synthetic regional network;
-- the command-line tools `generate`, `check` and `canonicalize`.
+- the command-line tools `generate`, `check`, `canonicalize`, `validate` and
+  `verify`.
 
-The validation engine, scenario store, local API and browser workbench are
-next. See [docs/architecture.md §11](docs/architecture.md#11-development-plan).
+Edit operations, the scenario store, the local API and the browser workbench
+are next. See [docs/architecture.md §11](docs/architecture.md#11-development-plan).
 
 ## Requirements
 
@@ -53,6 +58,15 @@ uv run switchyard check regional.json
 `check` exits with 0 for a valid document, 1 for an invalid one (listing every
 issue with a JSON Pointer) and 2 for usage or file errors. Use `--json` for a
 machine-readable report.
+
+```sh
+uv run switchyard validate regional.json   # conflicts, findings and verdict
+uv run switchyard verify regional.json     # engine against the reference checker
+```
+
+`validate` exits with 0 for a feasible timetable, 3 for a conflicted one and 4
+for one that could not be fully evaluated. `verify` exits with 0 when the
+engine and the reference checker agree and 5 when they do not.
 
 ## The synthetic regional network
 
@@ -77,12 +91,14 @@ running times, and a given seed always produces byte-identical output.
 ```sh
 scripts/install-node.sh   # once, for the frontend
 scripts/check.sh          # every linter, type checker and test suite
+uv run python scripts/benchmark.py   # validation timings
 ```
 
 | Path | Contents |
 |---|---|
 | `src/switchyard/model` | Scenario schema, strict parser, canonical JSON, structural validation |
-| `src/switchyard/engine` | Running-time and timing rules |
+| `src/switchyard/engine` | Validation engine |
+| `src/switchyard/verify` | Independent reference checker |
 | `src/switchyard/synth` | Synthetic scenario generator |
 | `src/switchyard/cli.py` | Command-line interface |
 | `frontend/` | React and TypeScript workbench (Vite) |

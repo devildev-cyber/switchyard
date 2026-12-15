@@ -40,7 +40,7 @@ allowed-confusables = ["–", "−"]
 python_version = "3.12"
 strict = true
 mypy_path = "src:tests"
-files = ["src", "tests"]
+files = ["src", "tests", "scripts"]
 plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
