@@ -12,6 +12,7 @@ caller.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -46,13 +47,15 @@ def validate_data(raw: dict[str, Any]) -> Scenario:
     return scenario
 
 
-def parse_model[M: BaseModel](data: bytes, model: type[M]) -> M:
+def parse_model[M: BaseModel](data: bytes, model: type[M], *, multiline: Collection[str] = ()) -> M:
     """Strictly parse bytes into another strict model, such as an edit batch.
 
-    The JSON and schema layers apply exactly as for documents. Raises
-    InvalidDocument with JSON Pointers into the parsed data.
+    The JSON and schema layers apply exactly as for documents, except that
+    the strings at the JSON Pointers in ``multiline`` may contain tabs and
+    line breaks. Raises InvalidDocument with JSON Pointers into the parsed
+    data.
     """
-    return validate_model(parse_strict(data), model)
+    return validate_model(parse_strict(data, multiline=multiline), model)
 
 
 def validate_model[M: BaseModel](raw: dict[str, Any], model: type[M]) -> M:

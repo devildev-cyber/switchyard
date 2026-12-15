@@ -6,7 +6,9 @@ batch format, the operations, how a batch is rejected, the editing
 alternatives Switchyard suggests, and how two scenarios are compared.
 
 The same code applies a batch everywhere: the `switchyard apply` command, the
-store, edit previews and commits through the API.
+store, edit previews and commits through the API. A retimed timetable CSV can
+be turned into a batch of `set_times` operations
+([exchange.md §2](exchange.md#2-retime-import)).
 
 ---
 

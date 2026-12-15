@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import unicodedata
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from typing import Any
 
 from switchyard.model.issues import InvalidDocument, Issue, json_pointer
@@ -19,6 +19,7 @@ from switchyard.model.issues import InvalidDocument, Issue, json_pointer
 MAX_DOCUMENT_BYTES = 32 * 1024 * 1024
 MAX_SAFE_INTEGER = 2**53 - 1
 _UTF8_BOM = b"\xef\xbb\xbf"
+_LINE_CONTROLS = frozenset("\t\n\r")
 
 
 class _Rejected(Exception):
@@ -55,24 +56,26 @@ def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def _string_issue(text: str, pointer: str, what: str) -> Issue | None:
+def _string_issue(text: str, pointer: str, what: str, lines: bool = False) -> Issue | None:
     try:
         text.encode("utf-8")
     except UnicodeEncodeError:
         return Issue("json.string_surrogate", pointer, f"{what} contains an unpaired surrogate")
-    if any(unicodedata.category(ch) == "Cc" for ch in text):
+    if any(
+        unicodedata.category(ch) == "Cc" and not (lines and ch in _LINE_CONTROLS) for ch in text
+    ):
         return Issue("json.string_control", pointer, f"{what} contains a control character")
     if not unicodedata.is_normalized("NFC", text):
         return Issue("json.string_not_nfc", pointer, f"{what} is not in Unicode NFC")
     return None
 
 
-def _string_issues(value: Any, pointer: str) -> Iterator[Issue]:
+def _string_issues(value: Any, pointer: str, multiline: Collection[str] = ()) -> Iterator[Issue]:
     stack: list[tuple[Any, str]] = [(value, pointer)]
     while stack:
         node, here = stack.pop()
         if isinstance(node, str):
-            issue = _string_issue(node, here, "string")
+            issue = _string_issue(node, here, "string", here in multiline)
             if issue is not None:
                 yield issue
         elif isinstance(node, dict):
@@ -86,10 +89,13 @@ def _string_issues(value: Any, pointer: str) -> Iterator[Issue]:
             stack.extend((child, here + json_pointer(i)) for i, child in enumerate(node))
 
 
-def parse_strict(data: bytes) -> dict[str, Any]:
+def parse_strict(data: bytes, *, multiline: Collection[str] = ()) -> dict[str, Any]:
     """Parse document bytes under the rules of docs/rules.md §2.1.
 
-    Returns the top-level JSON object. Raises InvalidDocument otherwise.
+    ``multiline`` lists the JSON Pointers of string values that may also
+    contain tabs and line breaks, such as embedded CSV text. Scenario
+    documents have none. Returns the top-level JSON object. Raises
+    InvalidDocument otherwise.
     """
     if len(data) > MAX_DOCUMENT_BYTES:
         raise InvalidDocument(
@@ -121,7 +127,7 @@ def parse_strict(data: bytes) -> dict[str, Any]:
         raise InvalidDocument([Issue("json.too_deep", None, "nesting is too deep")]) from None
     if not isinstance(value, dict):
         raise InvalidDocument([Issue("json.syntax", "", "top-level value must be an object")])
-    issues = list(_string_issues(value, ""))
+    issues = list(_string_issues(value, "", multiline))
     if issues:
         raise InvalidDocument(issues)
     return value

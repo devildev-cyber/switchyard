@@ -20,6 +20,7 @@ from switchyard import __version__
 from switchyard.compare import compare
 from switchyard.edit import EditBatch, EditRejected, EditRequest, apply_batch
 from switchyard.engine import validate
+from switchyard.exchange import RetimeRejected, report_html, retime_batch, timetable_csv
 from switchyard.model import (
     InvalidDocument,
     Scenario,
@@ -28,7 +29,9 @@ from switchyard.model import (
     document_pretty_bytes,
     parse_document,
     parse_model,
+    validate_model,
 )
+from switchyard.model.canonical import pretty_bytes
 from switchyard.model.issues import Issue
 from switchyard.model.timefmt import format_time
 from switchyard.store import (
@@ -260,6 +263,40 @@ def _cmd_diff(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _cmd_export(args: argparse.Namespace) -> int:
+    scenario = _load_or_report(args.file)
+    if scenario is None:
+        return EXIT_INVALID
+    if args.format == "csv":
+        _write(args.output, timetable_csv(scenario).encode("utf-8"))
+    else:
+        title = Path(args.file).name if args.file != "-" else "Timetable"
+        text = report_html(scenario, validate(scenario).to_json(), title=title)
+        _write(args.output, text.encode("utf-8"))
+    return EXIT_OK
+
+
+def _cmd_retime(args: argparse.Namespace) -> int:
+    scenario = _load_or_report(args.file)
+    if scenario is None:
+        return EXIT_INVALID
+    try:
+        batch = retime_batch(scenario, _read(args.csv), label=args.label)
+    except RetimeRejected as exc:
+        _print_issues("retime rejected", exc.issues)
+        return EXIT_INVALID
+    if args.base_rev is not None:
+        batch = {"base_rev": args.base_rev, **batch}
+    try:  # the batch is valid input for `apply` and `db edit`
+        validate_model(batch, EditBatch if args.base_rev is None else EditRequest)
+    except InvalidDocument as exc:
+        _print_issues("invalid edit batch", exc.issues)
+        return EXIT_INVALID
+    _write(args.output, pretty_bytes(batch))
+    print(f"{len(batch['operations'])} call(s) retimed", file=sys.stderr)
+    return EXIT_OK
+
+
 def _store(args: argparse.Namespace) -> Store:
     return Store(args.db)
 
@@ -358,6 +395,45 @@ def _cmd_db_branch(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _revision_ref(text: str) -> tuple[int, int]:
+    """``ID@REV``, such as ``1@3``."""
+    scenario, at, rev = text.partition("@")
+    if not (at and scenario.isdigit() and rev.isdigit()):
+        raise argparse.ArgumentTypeError(f"expected ID@REV, such as 1@3, not {text!r}")
+    return int(scenario), int(rev)
+
+
+def _cmd_db_export(args: argparse.Namespace) -> int:
+    if args.compare_to is not None and args.format != "html":
+        print("switchyard: --compare-to needs --format html", file=sys.stderr)
+        return EXIT_USAGE
+    store = _store(args)
+    rev, scenario = store.document(args.scenario, args.rev)
+    if args.format == "json":
+        data = document_pretty_bytes(scenario)
+    elif args.format == "csv":
+        data = timetable_csv(scenario).encode("utf-8")
+    else:
+        comparison, baseline = None, None
+        if args.compare_to is not None:
+            other_id, other_rev = args.compare_to
+            _, other = store.document(other_id, other_rev)
+            comparison = compare(other, scenario)
+            other_name = store.scenario(other_id)["name"]
+            baseline = f"{other_name}, revision {other_rev}"
+        name = store.scenario(args.scenario)["name"]
+        text = report_html(
+            scenario,
+            store.validation(args.scenario, rev),
+            comparison=comparison,
+            baseline=baseline,
+            title=f"{name}, revision {rev}",
+        )
+        data = text.encode("utf-8")
+    _write(args.output, data)
+    return EXIT_OK
+
+
 def _cmd_db_validate(args: argparse.Namespace) -> int:
     store = _store(args)
     rev = store.head(args.scenario) if args.rev is None else args.rev
@@ -440,6 +516,22 @@ def build_parser() -> argparse.ArgumentParser:
     diff_cmd.add_argument("--json", action="store_true", help="machine-readable report")
     diff_cmd.set_defaults(handler=_cmd_diff)
 
+    export = commands.add_parser("export", help="export a document as CSV or an HTML report")
+    export.add_argument("file", help="scenario document, or - for standard input")
+    export.add_argument("--format", required=True, choices=("csv", "html"))
+    export.add_argument("-o", "--output", help="output file (default: standard output)")
+    export.set_defaults(handler=_cmd_export)
+
+    retime = commands.add_parser("retime", help="turn an edited timetable CSV into an edit batch")
+    retime.add_argument("file", help="scenario document, or - for standard input")
+    retime.add_argument("csv", help="timetable CSV with train, call, arr and dep columns")
+    retime.add_argument("--label", default="Retime import", help="batch label")
+    retime.add_argument(
+        "--base-rev", type=int, help="add base_rev, for a stored scenario (db edit)"
+    )
+    retime.add_argument("-o", "--output", help="output file (default: standard output)")
+    retime.set_defaults(handler=_cmd_retime)
+
     db = commands.add_parser("db", help="work with a scenario store")
     db.add_argument("db", help="store file (created if missing)")
     db_commands = db.add_subparsers(dest="command_name", required=True, metavar="COMMAND")
@@ -481,6 +573,21 @@ def build_parser() -> argparse.ArgumentParser:
     db_branch.add_argument("--name", required=True)
     db_branch.add_argument("--description", default="")
     db_branch.set_defaults(handler=_cmd_db_branch)
+
+    db_export = db_commands.add_parser(
+        "export", help="export a revision as JSON, CSV or an HTML report"
+    )
+    db_export.add_argument("scenario", type=int)
+    db_export.add_argument("--rev", type=int, help="revision (default: head)")
+    db_export.add_argument("--format", required=True, choices=("json", "csv", "html"))
+    db_export.add_argument(
+        "--compare-to",
+        type=_revision_ref,
+        metavar="ID@REV",
+        help="HTML only: add a comparison with this revision (before) to the report",
+    )
+    db_export.add_argument("-o", "--output", help="output file (default: standard output)")
+    db_export.set_defaults(handler=_cmd_db_export)
 
     db_validate = db_commands.add_parser("validate", help="validate a revision")
     db_validate.add_argument("scenario", type=int)

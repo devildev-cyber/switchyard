@@ -381,7 +381,7 @@ def test_commit_reports_the_revision_and_its_validation(client: TestClient) -> N
     assert isinstance(result.validation, s.ValidationOk)
     assert result.validation.report.document_hash == result.committed.document_hash
     batch = check(client.get(f"/api/scenarios/{sid}/revisions/2/batch"), s.RecordedBatch)
-    assert batch.operations == [shift(60)]
+    assert [op.model_dump(exclude_none=True) for op in batch.operations] == [shift(60)]
 
 
 def test_a_failed_validation_after_commit_does_not_hide_the_commit(
@@ -462,6 +462,25 @@ def test_preview_uses_the_commit_pipeline_and_writes_nothing(
     assert committed.committed.document_hash == preview.document_hash
     assert isinstance(committed.validation, s.ValidationOk)
     assert committed.validation.report == preview.validation
+    view = check(
+        client.get(f"/api/scenarios/{sid}/revisions/2/views/occupation?kind=section"),
+        s.OccupationView,
+    )
+    response = client.post(
+        f"/api/scenarios/{sid}/edits:preview?occupation=true&kind=section",
+        json=edit(1, shift(240, "T2")),
+    )
+    assert response.status_code == 409
+    again = check(
+        client.post(
+            f"/api/scenarios/{sid}/edits:preview?occupation=true&kind=section",
+            json=edit(2, shift(-240, "T2")),
+        ),
+        s.PreviewResult,
+    )
+    assert again.time_distance is None
+    assert again.occupation is not None
+    assert again.occupation.document_hash != view.document_hash
     # Rejections are the same as for commits.
     response = client.post(f"/api/scenarios/{sid}/edits:preview", json=edit(2, shift(0)))
     problem(response, 422, "no-op-edit")

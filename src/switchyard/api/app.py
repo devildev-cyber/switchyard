@@ -41,13 +41,16 @@ from switchyard.edit import (
     track_options,
 )
 from switchyard.engine import RULES_VERSION, Report, validate
-from switchyard.engine.views import UnknownView, occupation, time_distance
+from switchyard.engine.views import UnknownView, time_distance
+from switchyard.engine.views import occupation as occupation_view_of
+from switchyard.exchange import RetimeRejected, report_html, retime_batch, timetable_csv
 from switchyard.model import (
     InvalidDocument,
     Issue,
     Scenario,
     document_bytes,
     document_hash,
+    document_pretty_bytes,
     parse_model,
     validate_data,
 )
@@ -75,6 +78,8 @@ PAGE_POLICY = (
     "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
     "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 )
+# An exported report needs nothing but its inline styles.
+REPORT_POLICY = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"
 
 
 def _printable(value: Any) -> Any:
@@ -253,6 +258,13 @@ def _doc(model: type[BaseModel], status: int = 200) -> dict[int | str, dict[str,
     return {status: {"model": model}, "default": {"model": schemas.Problem}}
 
 
+def _download_doc(media: str, schema: dict[str, Any]) -> dict[int | str, dict[str, Any]]:
+    return {
+        200: {"description": "A file to save", "content": {media: {"schema": schema}}},
+        "default": {"model": schemas.Problem},
+    }
+
+
 def _body_schema(model: type[BaseModel]) -> dict[str, Any]:
     ref = {"$ref": f"#/components/schemas/{model.__name__}"}
     return {"requestBody": {"required": True, "content": {"application/json": {"schema": ref}}}}
@@ -317,6 +329,16 @@ def create_app(
             f"the batch was not applied: {exc}",
             errors=_issues(exc.issues),
             layer=exc.layer,
+        ).response()
+
+    @app.exception_handler(RetimeRejected)
+    async def _retime_rejected(_: Request, exc: RetimeRejected) -> Response:
+        return ApiProblem(
+            422,
+            "retime-rejected",
+            "Retime rejected",
+            f"the CSV was not imported: {exc}",
+            errors=_issues(exc.issues),
         ).response()
 
     @app.exception_handler(StaleRevision)
@@ -501,7 +523,7 @@ def create_app(
         location: str | None = None,
     ) -> Response:
         report = reports.get(revision(scenario_id, rev))
-        return reply(occupation(report, kind=kind, location=location))
+        return reply(occupation_view_of(report, kind=kind, location=location))
 
     @app.get(rev_path + "/options/tracks", responses=_doc(schemas.TrackOptions))
     def tracks(scenario_id: int, rev: int, train: str, call: str) -> Response:
@@ -518,6 +540,81 @@ def create_app(
     ) -> Response:
         options = path_options(revision(scenario_id, rev), train, from_call, to_call, limit=limit)
         return reply(options)
+
+    # --- exports -------------------------------------------------------------------------
+
+    def download(data: bytes, media: str, scenario_id: int, rev: int, ext: str) -> Response:
+        name = f"switchyard-{scenario_id}-r{rev}.{ext}"
+        headers = {"Content-Disposition": f'attachment; filename="{name}"'}
+        if ext == "html":
+            headers["Content-Security-Policy"] = REPORT_POLICY
+        return Response(data, media_type=media, headers=headers)
+
+    @app.get(
+        rev_path + "/export.json",
+        response_class=Response,
+        responses=_download_doc("application/json", {"$ref": "#/components/schemas/Scenario"}),
+    )
+    def export_json(scenario_id: int, rev: int) -> Response:
+        data = document_pretty_bytes(revision(scenario_id, rev))
+        return download(data, "application/json", scenario_id, rev, "json")
+
+    @app.get(
+        rev_path + "/export.csv",
+        response_class=Response,
+        responses=_download_doc("text/csv", {"type": "string"}),
+    )
+    def export_csv(scenario_id: int, rev: int) -> Response:
+        data = timetable_csv(revision(scenario_id, rev)).encode("utf-8")
+        return download(data, "text/csv; charset=utf-8", scenario_id, rev, "csv")
+
+    @app.get(
+        rev_path + "/export.html",
+        response_class=Response,
+        responses=_download_doc("text/html", {"type": "string"}),
+    )
+    def export_html(
+        scenario_id: int,
+        rev: int,
+        compare_scenario: Annotated[
+            int | None, Query(description="compare with this scenario (before)")
+        ] = None,
+        compare_rev: Annotated[int | None, Query(ge=1, description="and this revision")] = None,
+    ) -> Response:
+        if (compare_scenario is None) != (compare_rev is None):
+            name = "compare_rev" if compare_rev is None else "compare_scenario"
+            raise ApiProblem(
+                422,
+                "invalid-parameter",
+                "Invalid parameter",
+                "compare_scenario and compare_rev go together",
+                errors=[
+                    {
+                        "code": "parameter.missing",
+                        "pointer": None,
+                        "parameter": name,
+                        "message": "compare_scenario and compare_rev go together",
+                    }
+                ],
+            )
+        store_ = the_store()
+        scenario = revision(scenario_id, rev)
+        report = reports.get(scenario)
+        comparison, baseline = None, None
+        if compare_scenario is not None and compare_rev is not None:
+            before = revision(compare_scenario, compare_rev)
+            comparison = compare(
+                before, scenario, result_a=reports.get(before).result, result_b=report.result
+            )
+            baseline = f"{store_.scenario(compare_scenario)['name']}, revision {compare_rev}"
+        text = report_html(
+            scenario,
+            report.to_json(),
+            comparison=comparison,
+            baseline=baseline,
+            title=f"{store_.scenario(scenario_id)['name']}, revision {rev}",
+        )
+        return download(text.encode("utf-8"), "text/html; charset=utf-8", scenario_id, rev, "html")
 
     # --- edits, undo and redo ------------------------------------------------------------
 
@@ -538,7 +635,12 @@ def create_app(
         openapi_extra=_body_schema(EditRequest),
     )
     async def preview_edit(
-        scenario_id: int, request: Request, corridor: str | None = None
+        scenario_id: int,
+        request: Request,
+        corridor: str | None = None,
+        occupation: bool = False,
+        kind: Annotated[ResourceKind | None, Query()] = None,
+        location: str | None = None,
     ) -> Response:
         edit = parse_model(await _body(request), EditRequest)
 
@@ -558,7 +660,29 @@ def create_app(
             }
             if corridor is not None:
                 body["time_distance"] = time_distance(result, corridor)
+            if occupation:
+                body["occupation"] = occupation_view_of(result, kind=kind, location=location)
             return body
+
+        return reply(await run_in_threadpool(run))
+
+    @app.post(
+        sid_path + "/retime",
+        responses=_doc(EditRequest),
+        openapi_extra=_body_schema(schemas.RetimeRequest),
+    )
+    async def retime(scenario_id: int, request: Request) -> Response:
+        body = parse_model(await _body(request), schemas.RetimeRequest, multiline=("/csv",))
+
+        def run() -> dict[str, Any]:
+            store_ = the_store()
+            head = store_.head(scenario_id)
+            if head != body.base_rev:
+                raise StaleRevision(scenario_id, body.base_rev, head)
+            batch = retime_batch(
+                revision(scenario_id, body.base_rev), body.csv.encode("utf-8"), label=body.label
+            )
+            return {"base_rev": body.base_rev, **batch}
 
         return reply(await run_in_threadpool(run))
 

@@ -710,6 +710,187 @@
         }
       }
     },
+    "/api/scenarios/{scenario_id}/revisions/{rev}/export.json": {
+      "get": {
+        "summary": "Export Json",
+        "operationId": "export_json_api_scenarios__scenario_id__revisions__rev__export_json_get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A file to save",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scenario"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}/revisions/{rev}/export.csv": {
+      "get": {
+        "summary": "Export Csv",
+        "operationId": "export_csv_api_scenarios__scenario_id__revisions__rev__export_csv_get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A file to save",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}/revisions/{rev}/export.html": {
+      "get": {
+        "summary": "Export Html",
+        "operationId": "export_html_api_scenarios__scenario_id__revisions__rev__export_html_get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          },
+          {
+            "name": "compare_scenario",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "compare with this scenario (before)",
+              "title": "Compare Scenario"
+            },
+            "description": "compare with this scenario (before)"
+          },
+          {
+            "name": "compare_rev",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "and this revision",
+              "title": "Compare Rev"
+            },
+            "description": "and this revision"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A file to save",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/scenarios/{scenario_id}/edits": {
       "post": {
         "summary": "Commit Edit",
@@ -788,6 +969,53 @@
               ],
               "title": "Corridor"
             }
+          },
+          {
+            "name": "occupation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Occupation"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "section",
+                    "station_track",
+                    "zone"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "location",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location"
+            }
           }
         ],
         "responses": {
@@ -818,6 +1046,55 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/EditRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}/retime": {
+      "post": {
+        "summary": "Retime",
+        "operationId": "retime_api_scenarios__scenario_id__retime_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditRequest"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetimeRequest"
               }
             }
           }
@@ -997,6 +1274,40 @@
   },
   "components": {
     "schemas": {
+      "AddTurnback": {
+        "additionalProperties": false,
+        "description": "Join two trains by a turnback, eliding the two endpoint events.",
+        "properties": {
+          "op": {
+            "const": "add_turnback",
+            "title": "Op",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inbound": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Inbound",
+            "type": "string"
+          },
+          "outbound": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Outbound",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "inbound",
+          "outbound"
+        ],
+        "title": "AddTurnback",
+        "type": "object"
+      },
       "Bar": {
         "properties": {
           "train": {
@@ -1006,6 +1317,18 @@
           "position": {
             "type": "string",
             "title": "Position"
+          },
+          "call": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call",
+            "description": "The call, for a visit to a station track"
           },
           "occurrence": {
             "type": "integer",
@@ -1038,6 +1361,7 @@
         "required": [
           "train",
           "position",
+          "call",
           "occurrence",
           "services",
           "core",
@@ -1274,6 +1598,85 @@
         ],
         "title": "CallElement",
         "type": "object"
+      },
+      "CallMark": {
+        "properties": {
+          "call": {
+            "type": "string",
+            "title": "Call"
+          },
+          "position": {
+            "type": "string",
+            "title": "Position"
+          },
+          "activity": {
+            "type": "string",
+            "enum": [
+              "passenger",
+              "operational",
+              "pass"
+            ],
+            "title": "Activity"
+          },
+          "track": {
+            "type": "string",
+            "title": "Track"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "chainage": {
+            "type": "integer",
+            "title": "Chainage"
+          },
+          "arr": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arr"
+          },
+          "dep": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dep"
+          },
+          "t_in": {
+            "type": "integer",
+            "title": "T In"
+          },
+          "t_out": {
+            "type": "integer",
+            "title": "T Out"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "call",
+          "position",
+          "activity",
+          "track",
+          "location",
+          "chainage",
+          "arr",
+          "dep",
+          "t_in",
+          "t_out"
+        ],
+        "title": "CallMark",
+        "description": "A call at a corridor location: stored times (null where elided) and derived ones."
       },
       "CallRemoved": {
         "properties": {
@@ -2021,6 +2424,81 @@
         ],
         "title": "DisruptionMark"
       },
+      "EditRequest": {
+        "additionalProperties": false,
+        "description": "An edit batch for a stored scenario, based on its head revision.",
+        "properties": {
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "operations": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "add_turnback": "#/components/schemas/AddTurnback",
+                  "put_disruption": "#/components/schemas/PutDisruption",
+                  "remove_disruption": "#/components/schemas/RemoveDisruption",
+                  "remove_turnback": "#/components/schemas/RemoveTurnback",
+                  "replace_segment": "#/components/schemas/ReplaceSegment",
+                  "set_activity": "#/components/schemas/SetActivity",
+                  "set_times": "#/components/schemas/SetTimes",
+                  "set_track": "#/components/schemas/SetTrack",
+                  "shift": "#/components/schemas/Shift"
+                },
+                "propertyName": "op"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SetTimes"
+                },
+                {
+                  "$ref": "#/components/schemas/Shift"
+                },
+                {
+                  "$ref": "#/components/schemas/SetTrack"
+                },
+                {
+                  "$ref": "#/components/schemas/SetActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/ReplaceSegment"
+                },
+                {
+                  "$ref": "#/components/schemas/AddTurnback"
+                },
+                {
+                  "$ref": "#/components/schemas/RemoveTurnback"
+                },
+                {
+                  "$ref": "#/components/schemas/PutDisruption"
+                },
+                {
+                  "$ref": "#/components/schemas/RemoveDisruption"
+                }
+              ]
+            },
+            "maxItems": 10000,
+            "minItems": 1,
+            "title": "Operations",
+            "type": "array"
+          },
+          "base_rev": {
+            "minimum": 1,
+            "title": "Base Rev",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "operations",
+          "base_rev"
+        ],
+        "title": "EditRequest",
+        "type": "object"
+      },
       "ElementEnd": {
         "properties": {
           "kind": {
@@ -2676,6 +3154,16 @@
                 "type": "null"
               }
             ]
+          },
+          "occupation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OccupationView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -2800,6 +3288,51 @@
         ],
         "title": "ProblemIssue"
       },
+      "PutDisruption": {
+        "additionalProperties": false,
+        "description": "Add a disruption, or replace the one with the same id.",
+        "properties": {
+          "op": {
+            "const": "put_disruption",
+            "title": "Op",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "disruption": {
+            "discriminator": {
+              "mapping": {
+                "closure": "#/components/schemas/Closure",
+                "delay": "#/components/schemas/Delay",
+                "speed_restriction": "#/components/schemas/SpeedRestriction"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Closure"
+              },
+              {
+                "$ref": "#/components/schemas/SpeedRestriction"
+              },
+              {
+                "$ref": "#/components/schemas/Delay"
+              }
+            ],
+            "title": "Disruption"
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "disruption"
+        ],
+        "title": "PutDisruption",
+        "type": "object"
+      },
       "RecordedBatch": {
         "properties": {
           "label": {
@@ -2808,8 +3341,49 @@
           },
           "operations": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SetTimes"
+                },
+                {
+                  "$ref": "#/components/schemas/Shift"
+                },
+                {
+                  "$ref": "#/components/schemas/SetTrack"
+                },
+                {
+                  "$ref": "#/components/schemas/SetActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/ReplaceSegment"
+                },
+                {
+                  "$ref": "#/components/schemas/AddTurnback"
+                },
+                {
+                  "$ref": "#/components/schemas/RemoveTurnback"
+                },
+                {
+                  "$ref": "#/components/schemas/PutDisruption"
+                },
+                {
+                  "$ref": "#/components/schemas/RemoveDisruption"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "op",
+                "mapping": {
+                  "add_turnback": "#/components/schemas/AddTurnback",
+                  "put_disruption": "#/components/schemas/PutDisruption",
+                  "remove_disruption": "#/components/schemas/RemoveDisruption",
+                  "remove_turnback": "#/components/schemas/RemoveTurnback",
+                  "replace_segment": "#/components/schemas/ReplaceSegment",
+                  "set_activity": "#/components/schemas/SetActivity",
+                  "set_times": "#/components/schemas/SetTimes",
+                  "set_track": "#/components/schemas/SetTrack",
+                  "shift": "#/components/schemas/Shift"
+                }
+              }
             },
             "type": "array",
             "title": "Operations"
@@ -2822,6 +3396,107 @@
           "operations"
         ],
         "title": "RecordedBatch"
+      },
+      "RemoveDisruption": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "remove_disruption",
+            "title": "Op",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "title": "RemoveDisruption",
+        "type": "object"
+      },
+      "RemoveTurnback": {
+        "additionalProperties": false,
+        "description": "Remove a turnback, restoring the elided events (docs/rules.md §7.4).",
+        "properties": {
+          "op": {
+            "const": "remove_turnback",
+            "title": "Op",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "title": "RemoveTurnback",
+        "type": "object"
+      },
+      "ReplaceSegment": {
+        "additionalProperties": false,
+        "description": "Replace the path elements strictly between two calls of a train.",
+        "properties": {
+          "op": {
+            "const": "replace_segment",
+            "title": "Op",
+            "type": "string"
+          },
+          "train": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Train",
+            "type": "string"
+          },
+          "from_call": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "From Call",
+            "type": "string"
+          },
+          "to_call": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "To Call",
+            "type": "string"
+          },
+          "elements": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "call": "#/components/schemas/CallElement",
+                  "section": "#/components/schemas/SectionElement"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CallElement"
+                },
+                {
+                  "$ref": "#/components/schemas/SectionElement"
+                }
+              ]
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "train",
+          "from_call",
+          "to_call",
+          "elements"
+        ],
+        "title": "ReplaceSegment",
+        "type": "object"
       },
       "Resource": {
         "properties": {
@@ -3210,6 +3885,183 @@
           "section"
         ],
         "title": "SectionElement",
+        "type": "object"
+      },
+      "SetActivity": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "set_activity",
+            "title": "Op",
+            "type": "string"
+          },
+          "train": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Train",
+            "type": "string"
+          },
+          "call": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Call",
+            "type": "string"
+          },
+          "activity": {
+            "enum": [
+              "passenger",
+              "operational",
+              "pass"
+            ],
+            "title": "Activity",
+            "type": "string"
+          },
+          "min_dwell_s": {
+            "maximum": 86400,
+            "minimum": 0,
+            "title": "Min Dwell S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "train",
+          "call",
+          "activity",
+          "min_dwell_s"
+        ],
+        "title": "SetActivity",
+        "type": "object"
+      },
+      "SetTimes": {
+        "additionalProperties": false,
+        "description": "Set a call's stored arrival and departure exactly.",
+        "properties": {
+          "op": {
+            "const": "set_times",
+            "title": "Op",
+            "type": "string"
+          },
+          "train": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Train",
+            "type": "string"
+          },
+          "call": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Call",
+            "type": "string"
+          },
+          "arr": {
+            "anyOf": [
+              {
+                "maximum": 604800,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arr"
+          },
+          "dep": {
+            "anyOf": [
+              {
+                "maximum": 604800,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dep"
+          }
+        },
+        "required": [
+          "op",
+          "train",
+          "call",
+          "arr",
+          "dep"
+        ],
+        "title": "SetTimes",
+        "type": "object"
+      },
+      "SetTrack": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "set_track",
+            "title": "Op",
+            "type": "string"
+          },
+          "train": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Train",
+            "type": "string"
+          },
+          "call": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Call",
+            "type": "string"
+          },
+          "track": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Track",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "train",
+          "call",
+          "track"
+        ],
+        "title": "SetTrack",
+        "type": "object"
+      },
+      "Shift": {
+        "additionalProperties": false,
+        "description": "Move one event of a call and every later stored event of the train.",
+        "properties": {
+          "op": {
+            "const": "shift",
+            "title": "Op",
+            "type": "string"
+          },
+          "train": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Train",
+            "type": "string"
+          },
+          "from_call": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "From Call",
+            "type": "string"
+          },
+          "from_event": {
+            "enum": [
+              "arr",
+              "dep"
+            ],
+            "title": "From Event",
+            "type": "string"
+          },
+          "delta_s": {
+            "maximum": 86400,
+            "minimum": -86400,
+            "title": "Delta S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "train",
+          "from_call",
+          "from_event",
+          "delta_s"
+        ],
+        "title": "Shift",
         "type": "object"
       },
       "SpeedRestriction": {
@@ -3671,6 +4523,13 @@
             "type": "array",
             "title": "Runs",
             "description": "Polylines of [time, chainage] points"
+          },
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/CallMark"
+            },
+            "type": "array",
+            "title": "Calls"
           }
         },
         "additionalProperties": false,
@@ -3679,7 +4538,8 @@
           "train",
           "headcode",
           "category",
-          "runs"
+          "runs",
+          "calls"
         ],
         "title": "TrainLine"
       },
@@ -3997,438 +4857,6 @@
         "title": "RenameRequest",
         "type": "object"
       },
-      "AddTurnback": {
-        "additionalProperties": false,
-        "description": "Join two trains by a turnback, eliding the two endpoint events.",
-        "properties": {
-          "op": {
-            "const": "add_turnback",
-            "title": "Op",
-            "type": "string"
-          },
-          "id": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "Id",
-            "type": "string"
-          },
-          "inbound": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "Inbound",
-            "type": "string"
-          },
-          "outbound": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "Outbound",
-            "type": "string"
-          }
-        },
-        "required": [
-          "op",
-          "id",
-          "inbound",
-          "outbound"
-        ],
-        "title": "AddTurnback",
-        "type": "object"
-      },
-      "PutDisruption": {
-        "additionalProperties": false,
-        "description": "Add a disruption, or replace the one with the same id.",
-        "properties": {
-          "op": {
-            "const": "put_disruption",
-            "title": "Op",
-            "type": "string"
-          },
-          "id": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "Id",
-            "type": "string"
-          },
-          "disruption": {
-            "discriminator": {
-              "mapping": {
-                "closure": "#/components/schemas/Closure",
-                "delay": "#/components/schemas/Delay",
-                "speed_restriction": "#/components/schemas/SpeedRestriction"
-              },
-              "propertyName": "kind"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Closure"
-              },
-              {
-                "$ref": "#/components/schemas/SpeedRestriction"
-              },
-              {
-                "$ref": "#/components/schemas/Delay"
-              }
-            ],
-            "title": "Disruption"
-          }
-        },
-        "required": [
-          "op",
-          "id",
-          "disruption"
-        ],
-        "title": "PutDisruption",
-        "type": "object"
-      },
-      "RemoveDisruption": {
-        "additionalProperties": false,
-        "properties": {
-          "op": {
-            "const": "remove_disruption",
-            "title": "Op",
-            "type": "string"
-          },
-          "id": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "op",
-          "id"
-        ],
-        "title": "RemoveDisruption",
-        "type": "object"
-      },
-      "RemoveTurnback": {
-        "additionalProperties": false,
-        "description": "Remove a turnback, restoring the elided events (docs/rules.md §7.4).",
-        "properties": {
-          "op": {
-            "const": "remove_turnback",
-            "title": "Op",
-            "type": "string"
-          },
-          "id": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "op",
-          "id"
-        ],
-        "title": "RemoveTurnback",
-        "type": "object"
-      },
-      "ReplaceSegment": {
-        "additionalProperties": false,
-        "description": "Replace the path elements strictly between two calls of a train.",
-        "properties": {
-          "op": {
-            "const": "replace_segment",
-            "title": "Op",
-            "type": "string"
-          },
-          "train": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "Train",
-            "type": "string"
-          },
-          "from_call": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "From Call",
-            "type": "string"
-          },
-          "to_call": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "To Call",
-            "type": "string"
-          },
-          "elements": {
-            "items": {
-              "discriminator": {
-                "mapping": {
-                  "call": "#/components/schemas/CallElement",
-                  "section": "#/components/schemas/SectionElement"
-                },
-                "propertyName": "kind"
-              },
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/CallElement"
-                },
-                {
-                  "$ref": "#/components/schemas/SectionElement"
-                }
-              ]
-            },
-            "maxItems": 1000,
-            "minItems": 1,
-            "title": "Elements",
-            "type": "array"
-          }
-        },
-        "required": [
-          "op",
-          "train",
-          "from_call",
-          "to_call",
-          "elements"
-        ],
-        "title": "ReplaceSegment",
-        "type": "object"
-      },
-      "SetActivity": {
-        "additionalProperties": false,
-        "properties": {
-          "op": {
-            "const": "set_activity",
-            "title": "Op",
-            "type": "string"
-          },
-          "train": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "Train",
-            "type": "string"
-          },
-          "call": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "Call",
-            "type": "string"
-          },
-          "activity": {
-            "enum": [
-              "passenger",
-              "operational",
-              "pass"
-            ],
-            "title": "Activity",
-            "type": "string"
-          },
-          "min_dwell_s": {
-            "maximum": 86400,
-            "minimum": 0,
-            "title": "Min Dwell S",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "op",
-          "train",
-          "call",
-          "activity",
-          "min_dwell_s"
-        ],
-        "title": "SetActivity",
-        "type": "object"
-      },
-      "SetTimes": {
-        "additionalProperties": false,
-        "description": "Set a call's stored arrival and departure exactly.",
-        "properties": {
-          "op": {
-            "const": "set_times",
-            "title": "Op",
-            "type": "string"
-          },
-          "train": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "Train",
-            "type": "string"
-          },
-          "call": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "Call",
-            "type": "string"
-          },
-          "arr": {
-            "anyOf": [
-              {
-                "maximum": 604800,
-                "minimum": 0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Arr"
-          },
-          "dep": {
-            "anyOf": [
-              {
-                "maximum": 604800,
-                "minimum": 0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Dep"
-          }
-        },
-        "required": [
-          "op",
-          "train",
-          "call",
-          "arr",
-          "dep"
-        ],
-        "title": "SetTimes",
-        "type": "object"
-      },
-      "SetTrack": {
-        "additionalProperties": false,
-        "properties": {
-          "op": {
-            "const": "set_track",
-            "title": "Op",
-            "type": "string"
-          },
-          "train": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "Train",
-            "type": "string"
-          },
-          "call": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "Call",
-            "type": "string"
-          },
-          "track": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "Track",
-            "type": "string"
-          }
-        },
-        "required": [
-          "op",
-          "train",
-          "call",
-          "track"
-        ],
-        "title": "SetTrack",
-        "type": "object"
-      },
-      "Shift": {
-        "additionalProperties": false,
-        "description": "Move one event of a call and every later stored event of the train.",
-        "properties": {
-          "op": {
-            "const": "shift",
-            "title": "Op",
-            "type": "string"
-          },
-          "train": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "Train",
-            "type": "string"
-          },
-          "from_call": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
-            "title": "From Call",
-            "type": "string"
-          },
-          "from_event": {
-            "enum": [
-              "arr",
-              "dep"
-            ],
-            "title": "From Event",
-            "type": "string"
-          },
-          "delta_s": {
-            "maximum": 86400,
-            "minimum": -86400,
-            "title": "Delta S",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "op",
-          "train",
-          "from_call",
-          "from_event",
-          "delta_s"
-        ],
-        "title": "Shift",
-        "type": "object"
-      },
-      "EditRequest": {
-        "additionalProperties": false,
-        "description": "An edit batch for a stored scenario, based on its head revision.",
-        "properties": {
-          "label": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Label",
-            "type": "string"
-          },
-          "operations": {
-            "items": {
-              "discriminator": {
-                "mapping": {
-                  "add_turnback": "#/components/schemas/AddTurnback",
-                  "put_disruption": "#/components/schemas/PutDisruption",
-                  "remove_disruption": "#/components/schemas/RemoveDisruption",
-                  "remove_turnback": "#/components/schemas/RemoveTurnback",
-                  "replace_segment": "#/components/schemas/ReplaceSegment",
-                  "set_activity": "#/components/schemas/SetActivity",
-                  "set_times": "#/components/schemas/SetTimes",
-                  "set_track": "#/components/schemas/SetTrack",
-                  "shift": "#/components/schemas/Shift"
-                },
-                "propertyName": "op"
-              },
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/SetTimes"
-                },
-                {
-                  "$ref": "#/components/schemas/Shift"
-                },
-                {
-                  "$ref": "#/components/schemas/SetTrack"
-                },
-                {
-                  "$ref": "#/components/schemas/SetActivity"
-                },
-                {
-                  "$ref": "#/components/schemas/ReplaceSegment"
-                },
-                {
-                  "$ref": "#/components/schemas/AddTurnback"
-                },
-                {
-                  "$ref": "#/components/schemas/RemoveTurnback"
-                },
-                {
-                  "$ref": "#/components/schemas/PutDisruption"
-                },
-                {
-                  "$ref": "#/components/schemas/RemoveDisruption"
-                }
-              ]
-            },
-            "maxItems": 10000,
-            "minItems": 1,
-            "title": "Operations",
-            "type": "array"
-          },
-          "base_rev": {
-            "minimum": 1,
-            "title": "Base Rev",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "label",
-          "operations",
-          "base_rev"
-        ],
-        "title": "EditRequest",
-        "type": "object"
-      },
       "RevisionRequest": {
         "additionalProperties": false,
         "description": "Undo or redo, based on the scenario's head revision.",
@@ -4443,6 +4871,35 @@
           "base_rev"
         ],
         "title": "RevisionRequest",
+        "type": "object"
+      },
+      "RetimeRequest": {
+        "additionalProperties": false,
+        "description": "A timetable CSV to turn into an edit request based on ``base_rev``.\n\n``csv`` may contain tabs and line breaks. Nothing is committed.",
+        "properties": {
+          "base_rev": {
+            "minimum": 1,
+            "title": "Base Rev",
+            "type": "integer"
+          },
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "csv": {
+            "description": "CSV text with at least train, call, arr and dep columns",
+            "title": "Csv",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_rev",
+          "label",
+          "csv"
+        ],
+        "title": "RetimeRequest",
         "type": "object"
       }
     }

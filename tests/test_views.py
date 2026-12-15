@@ -94,3 +94,38 @@ def test_a_section_with_no_known_direction_breaks_the_run() -> None:
     lines = {t["train"]: t["runs"] for t in time_distance(report, "line")["trains"]}
     assert lines["T2"][0] == [[5000, 0], [5400, 0]]
     assert lines["T2"][1][0] == [5700, 5000]
+
+
+def test_call_marks_are_the_stored_calls_at_corridor_locations(regional_report) -> None:  # type: ignore[no-untyped-def]
+    scenario = regional_report.compiled.scenario
+    view = time_distance(regional_report, "main")
+    chainage = {p["location"]: p["chainage_m"] for p in view["corridor"]["points"]}
+    infra = scenario.infrastructure
+    marked = 0
+    for line in view["trains"]:
+        path = {e.id: e for e in scenario.trains[line["train"]].path if e.kind == "call"}
+        for mark in line["calls"]:
+            stored = path[mark["call"]]
+            location = infra.station_tracks[stored.track].location
+            assert (mark["track"], mark["location"]) == (stored.track, location)
+            assert mark["chainage"] == chainage[location]
+            assert (mark["arr"], mark["dep"], mark["activity"]) == (
+                stored.arr,
+                stored.dep,
+                stored.activity,
+            )
+            assert mark["t_in"] <= mark["t_out"]
+            marked += 1
+    assert marked > 0
+
+
+def test_station_track_bars_name_their_call(regional_report) -> None:  # type: ignore[no-untyped-def]
+    for kind in ("station_track", "section"):
+        for row in occupation(regional_report, kind=kind)["rows"]:
+            for bar in row["bars"]:
+                train = regional_report.compiled.scenario.trains[bar["train"]]
+                calls = {e.id for e in train.path if e.kind == "call"}
+                if kind == "station_track":
+                    assert bar["call"] in calls
+                else:
+                    assert bar["call"] is None

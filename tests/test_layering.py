@@ -20,8 +20,9 @@ ALLOWED_INTERNAL: dict[str, set[str]] = {
     "verify": {"model"},
     "edit": {"model", "engine"},
     "compare": {"model", "engine"},
+    "exchange": {"model", "engine", "compare"},
     "store": {"model", "engine", "edit"},
-    "api": {"model", "engine", "edit", "compare", "store", "synth"},
+    "api": {"model", "engine", "edit", "compare", "exchange", "store", "synth"},
 }
 # Third-party distributions each package may import.
 ALLOWED_EXTERNAL: dict[str, set[str]] = {
@@ -31,6 +32,7 @@ ALLOWED_EXTERNAL: dict[str, set[str]] = {
     "verify": set(),
     "edit": {"pydantic"},
     "compare": set(),
+    "exchange": set(),
     "store": set(),
     "api": {"fastapi", "pydantic", "starlette", "uvicorn"},
 }

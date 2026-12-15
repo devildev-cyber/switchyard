@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel, StringConstraints
 
-from switchyard.edit import EditRequest, RevisionRequest
+from switchyard.edit import EditRequest, Operation, RevisionRequest
 from switchyard.model.schema import (
     Activity,
     PathElement,
@@ -66,12 +66,24 @@ class RenameRequest(_Strict):
     description: Description = ""
 
 
+class RetimeRequest(_Strict):
+    """A timetable CSV to turn into an edit request based on ``base_rev``.
+
+    ``csv`` may contain tabs and line breaks. Nothing is committed.
+    """
+
+    base_rev: Rev
+    label: Text
+    csv: str = Field(description="CSV text with at least train, call, arr and dep columns")
+
+
 REQUEST_MODELS: tuple[type[BaseModel], ...] = (
     CreateScenarioRequest,
     BranchRequest,
     RenameRequest,
     EditRequest,
     RevisionRequest,
+    RetimeRequest,
 )
 
 
@@ -149,7 +161,7 @@ class History(_Strict):
 
 class RecordedBatch(_Strict):
     label: str
-    operations: list[dict[str, Any]]
+    operations: list[Operation]
 
 
 class Commit(_Strict):
@@ -355,11 +367,27 @@ class CorridorView(_Strict):
     points: list[CorridorPointView]
 
 
+class CallMark(_Strict):
+    """A call at a corridor location: stored times (null where elided) and derived ones."""
+
+    call: str
+    position: str
+    activity: Activity
+    track: str
+    location: str
+    chainage: int
+    arr: int | None
+    dep: int | None
+    t_in: int
+    t_out: int
+
+
 class TrainLine(_Strict):
     train: str
     headcode: str
     category: TrainCategory
     runs: list[list[list[int]]] = Field(description="Polylines of [time, chainage] points")
+    calls: list[CallMark]
 
 
 class Block(_Strict):
@@ -397,6 +425,7 @@ class TimeDistanceView(_Strict):
 class Bar(_Strict):
     train: str
     position: str
+    call: str | None = Field(description="The call, for a visit to a station track")
     occurrence: int
     services: list[str]
     core: list[int]
@@ -452,6 +481,7 @@ class PreviewResult(_Strict):
     validation: ValidationReport
     comparison: Comparison
     time_distance: TimeDistanceView | None = None
+    occupation: OccupationView | None = None
 
 
 class ScenarioList(RootModel[list[ScenarioInfo]]):

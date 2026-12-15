@@ -11,6 +11,8 @@ export interface AddTurnback {
 export interface Bar {
   train: string;
   position: string;
+  /** The call, for a visit to a station track */
+  call: string | null;
   occurrence: number;
   services: string[];
   core: number[];
@@ -57,6 +59,20 @@ export interface CallElement {
   arr: number | null;
   dep: number | null;
   min_dwell_s: number;
+}
+
+/** A call at a corridor location: stored times (null where elided) and derived ones. */
+export interface CallMark {
+  call: string;
+  position: string;
+  activity: "passenger" | "operational" | "pass";
+  track: string;
+  location: string;
+  chainage: number;
+  arr: number | null;
+  dep: number | null;
+  t_in: number;
+  t_out: number;
 }
 
 export interface CallRemoved {
@@ -352,6 +368,7 @@ export interface PreviewResult {
   validation: ValidationReport;
   comparison: Comparison;
   time_distance?: TimeDistanceView | null;
+  occupation?: OccupationView | null;
 }
 
 /** RFC 9457 problem details. */
@@ -385,7 +402,7 @@ export interface PutDisruption {
 
 export interface RecordedBatch {
   label: string;
-  operations: Record<string, unknown>[];
+  operations: (SetTimes | Shift | SetTrack | SetActivity | ReplaceSegment | AddTurnback | RemoveTurnback | PutDisruption | RemoveDisruption)[];
 }
 
 export interface RemoveDisruption {
@@ -421,6 +438,18 @@ export interface Resource {
 export interface ResourceRef {
   kind: "section" | "station_track" | "zone";
   id: string;
+}
+
+/**
+ * A timetable CSV to turn into an edit request based on ``base_rev``.
+ *
+ * ``csv`` may contain tabs and line breaks. Nothing is committed.
+ */
+export interface RetimeRequest {
+  base_rev: number;
+  label: string;
+  /** CSV text with at least train, call, arr and dep columns */
+  csv: string;
 }
 
 export interface Revision {
@@ -608,6 +637,7 @@ export interface TrainLine {
   category: "passenger" | "freight" | "empty";
   /** Polylines of [time, chainage] points */
   runs: number[][][];
+  calls: CallMark[];
 }
 
 export interface Turnback {
@@ -723,6 +753,9 @@ export interface Endpoints {
     };
     query: {
       corridor?: string | null;
+      occupation?: boolean;
+      kind?: "section" | "station_track" | "zone" | null;
+      location?: string | null;
     };
     body: EditRequest;
     status: 200;
@@ -736,6 +769,15 @@ export interface Endpoints {
     body: RevisionRequest;
     status: 201;
     response: CommitResult;
+  };
+  "POST /api/scenarios/{scenario_id}/retime": {
+    path: {
+      scenario_id: number;
+    };
+    query: Record<string, never>;
+    body: RetimeRequest;
+    status: 200;
+    response: EditRequest;
   };
   "GET /api/scenarios/{scenario_id}/revisions": {
     path: {
@@ -757,6 +799,39 @@ export interface Endpoints {
     response: RecordedBatch;
   };
   "GET /api/scenarios/{scenario_id}/revisions/{rev}/document": {
+    path: {
+      scenario_id: number;
+      rev: number;
+    };
+    query: Record<string, never>;
+    body: never;
+    status: 200;
+    response: Scenario;
+  };
+  "GET /api/scenarios/{scenario_id}/revisions/{rev}/export.csv": {
+    path: {
+      scenario_id: number;
+      rev: number;
+    };
+    query: Record<string, never>;
+    body: never;
+    status: 200;
+    response: unknown;
+  };
+  "GET /api/scenarios/{scenario_id}/revisions/{rev}/export.html": {
+    path: {
+      scenario_id: number;
+      rev: number;
+    };
+    query: {
+      compare_scenario?: number | null;
+      compare_rev?: number | null;
+    };
+    body: never;
+    status: 200;
+    response: unknown;
+  };
+  "GET /api/scenarios/{scenario_id}/revisions/{rev}/export.json": {
     path: {
       scenario_id: number;
       rev: number;

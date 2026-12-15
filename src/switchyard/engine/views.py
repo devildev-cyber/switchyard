@@ -10,9 +10,9 @@ from __future__ import annotations
 from typing import Any
 
 from switchyard.engine.compile import Element, section_orientation
-from switchyard.engine.result import Conflict, position_order
+from switchyard.engine.result import Conflict, element_position, position_order
 from switchyard.engine.validate import Report
-from switchyard.model.schema import Closure, SpeedRestriction
+from switchyard.model.schema import CallElement, Closure, SpeedRestriction
 
 
 class UnknownView(LookupError):
@@ -30,6 +30,8 @@ def time_distance(report: Report, corridor_id: str) -> dict[str, Any]:
     - ``trains[].runs`` are polylines of ``[time, chainage]`` points. A run
       breaks where the train leaves the corridor or a section's direction of
       travel is unknown.
+    - ``trains[].calls`` are the train's calls at corridor locations, with the
+      stored times (which edits change) and the derived ``t_in``/``t_out``.
     - ``blocks`` are blocking-time rectangles of section and station-track
       visits whose locations lie on the corridor.
     - ``disruptions`` are the closures and speed restrictions on the corridor.
@@ -77,14 +79,35 @@ def time_distance(report: Report, corridor_id: str) -> dict[str, Any]:
                     current.append(point)
         if len(current) > 1:
             runs.append(current)
-        if runs:
-            train = scenario.trains[train_id]
+        train = scenario.trains[train_id]
+        calls = []
+        for element, stored in zip(compiled.elements, train.path, strict=True):
+            if not isinstance(stored, CallElement):
+                continue
+            place = infra.station_tracks[stored.track].location
+            if place in chainage:
+                calls.append(
+                    {
+                        "call": stored.id,
+                        "position": element_position(element.index),
+                        "activity": stored.activity,
+                        "track": stored.track,
+                        "location": place,
+                        "chainage": chainage[place],
+                        "arr": stored.arr,
+                        "dep": stored.dep,
+                        "t_in": element.t_in,
+                        "t_out": element.t_out,
+                    }
+                )
+        if runs or calls:
             trains.append(
                 {
                     "train": train_id,
                     "headcode": train.headcode,
                     "category": train.category,
                     "runs": runs,
+                    "calls": calls,
                 }
             )
 
@@ -193,10 +216,16 @@ def occupation(
     for visit in report.compiled.visits:
         row = index.get((visit.resource_kind, visit.resource_id))
         if row is not None:
+            element = (
+                None
+                if visit.id.position.endswith(":c")
+                else scenario.trains[visit.id.train].path[int(visit.id.position)]
+            )
             row["bars"].append(
                 {
                     "train": visit.id.train,
                     "position": visit.id.position,
+                    "call": element.id if isinstance(element, CallElement) else None,
                     "occurrence": visit.occurrence,
                     "services": _services(shared, visit.id.train, visit.id.position),
                     "core": [visit.t_in, visit.t_out],
