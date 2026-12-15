@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+build/
+dist/
+*.egg-info/
+
+# Frontend
+node_modules/
+frontend/dist/
+src/switchyard/web/dist/
+
+# Locally installed toolchains (see scripts/install-node.sh)
+.tools/
+
+# Local data
+*.sqlite3
+*.db
