@@ -102,7 +102,7 @@ def parse_strict(data: bytes, *, multiline: Collection[str] = ()) -> dict[str, A
             [Issue("json.too_large", None, f"document exceeds {MAX_DOCUMENT_BYTES} bytes")]
         )
     if data.startswith(_UTF8_BOM):
-        raise InvalidDocument([Issue("json.encoding", None, "byte-order mark is not permitted")])
+        raise InvalidDocument([Issue("json.encoding", None, "document starts with bytes EF BB BF")])
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as exc:
