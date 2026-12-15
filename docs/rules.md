@@ -286,8 +286,8 @@ preferring one of them. A contradictory traversal has no direction, so
   `b`.
 - The leaving movement is `ab` if the exit end is `b`, and `ba` if it is `a`.
 - A call **reverses** when its entry end equals its exit end. This includes a
-  pass with equal ends, which is physically impossible and therefore fails
-  `MIN_REVERSAL`.
+  pass with equal ends, which is physically impossible: its dwell is zero, so
+  it fails `MIN_REVERSAL` for any stock type with `min_reversal_s > 0`.
 - When either end of a **stop** is unknown, the stop is treated as reversing
   (conservative).
 - A **pass** with an unknown end is not assumed to reverse. Its unknown end is
