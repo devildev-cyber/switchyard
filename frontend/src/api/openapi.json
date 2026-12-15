@@ -1,0 +1,4441 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Switchyard",
+    "version": "0.1.0.dev0"
+  },
+  "paths": {
+    "/api/meta": {
+      "get": {
+        "summary": "Meta",
+        "operationId": "meta_api_meta_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meta"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scenarios": {
+      "get": {
+        "summary": "List Scenarios",
+        "operationId": "list_scenarios_api_scenarios_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Scenario",
+        "operationId": "create_scenario_api_scenarios_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateScenarioRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commit"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}": {
+      "get": {
+        "summary": "Scenario",
+        "operationId": "scenario_api_scenarios__scenario_id__get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioInfo"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Rename",
+        "operationId": "rename_api_scenarios__scenario_id__patch",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioInfo"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}/branch": {
+      "post": {
+        "summary": "Branch",
+        "operationId": "branch_api_scenarios__scenario_id__branch_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commit"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BranchRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}/revisions": {
+      "get": {
+        "summary": "History",
+        "operationId": "history_api_scenarios__scenario_id__revisions_get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/History"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}/revisions/{rev}/document": {
+      "get": {
+        "summary": "Document",
+        "operationId": "document_api_scenarios__scenario_id__revisions__rev__document_get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scenario"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}/revisions/{rev}/batch": {
+      "get": {
+        "summary": "Recorded Batch",
+        "operationId": "recorded_batch_api_scenarios__scenario_id__revisions__rev__batch_get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordedBatch"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}/revisions/{rev}/validation": {
+      "get": {
+        "summary": "Validation",
+        "operationId": "validation_api_scenarios__scenario_id__revisions__rev__validation_get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationReport"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}/revisions/{rev}/views/time-distance": {
+      "get": {
+        "summary": "Time Distance View",
+        "operationId": "time_distance_view_api_scenarios__scenario_id__revisions__rev__views_time_distance_get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          },
+          {
+            "name": "corridor",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Corridor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeDistanceView"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}/revisions/{rev}/views/occupation": {
+      "get": {
+        "summary": "Occupation View",
+        "operationId": "occupation_view_api_scenarios__scenario_id__revisions__rev__views_occupation_get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "section",
+                    "station_track",
+                    "zone"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "location",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OccupationView"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}/revisions/{rev}/options/tracks": {
+      "get": {
+        "summary": "Tracks",
+        "operationId": "tracks_api_scenarios__scenario_id__revisions__rev__options_tracks_get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          },
+          {
+            "name": "train",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Train"
+            }
+          },
+          {
+            "name": "call",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Call"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackOptions"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}/revisions/{rev}/options/paths": {
+      "get": {
+        "summary": "Paths",
+        "operationId": "paths_api_scenarios__scenario_id__revisions__rev__options_paths_get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          },
+          {
+            "name": "train",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Train"
+            }
+          },
+          {
+            "name": "from_call",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "From Call"
+            }
+          },
+          {
+            "name": "to_call",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "To Call"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 32,
+              "minimum": 1,
+              "default": 8,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PathOptions"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}/edits": {
+      "post": {
+        "summary": "Commit Edit",
+        "operationId": "commit_edit_api_scenarios__scenario_id__edits_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommitResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}/edits:preview": {
+      "post": {
+        "summary": "Preview Edit",
+        "operationId": "preview_edit_api_scenarios__scenario_id__edits_preview_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          },
+          {
+            "name": "corridor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Corridor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}/undo": {
+      "post": {
+        "summary": "Undo",
+        "operationId": "undo_api_scenarios__scenario_id__undo_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommitResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scenarios/{scenario_id}/redo": {
+      "post": {
+        "summary": "Redo",
+        "operationId": "redo_api_scenarios__scenario_id__redo_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommitResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/compare": {
+      "get": {
+        "summary": "Compare Revisions",
+        "operationId": "compare_revisions_api_compare_get",
+        "parameters": [
+          {
+            "name": "a",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "scenario id",
+              "title": "A"
+            },
+            "description": "scenario id"
+          },
+          {
+            "name": "a_rev",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "A Rev"
+            }
+          },
+          {
+            "name": "b",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "scenario id",
+              "title": "B"
+            },
+            "description": "scenario id"
+          },
+          {
+            "name": "b_rev",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "B Rev"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comparison"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Bar": {
+        "properties": {
+          "train": {
+            "type": "string",
+            "title": "Train"
+          },
+          "position": {
+            "type": "string",
+            "title": "Position"
+          },
+          "occurrence": {
+            "type": "integer",
+            "title": "Occurrence"
+          },
+          "services": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Services"
+          },
+          "core": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Core"
+          },
+          "blocking": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Blocking"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "train",
+          "position",
+          "occurrence",
+          "services",
+          "core",
+          "blocking"
+        ],
+        "title": "Bar"
+      },
+      "Block": {
+        "properties": {
+          "train": {
+            "type": "string",
+            "title": "Train"
+          },
+          "position": {
+            "type": "string",
+            "title": "Position"
+          },
+          "services": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Services"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/Resource"
+          },
+          "core": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Core"
+          },
+          "blocking": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Blocking"
+          },
+          "chainage": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Chainage"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "train",
+          "position",
+          "services",
+          "resource",
+          "core",
+          "blocking",
+          "chainage"
+        ],
+        "title": "Block"
+      },
+      "CallAdded": {
+        "properties": {
+          "train": {
+            "type": "string",
+            "title": "Train"
+          },
+          "call": {
+            "type": "string",
+            "title": "Call"
+          },
+          "added": {
+            "type": "boolean",
+            "const": true,
+            "title": "Added"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "train",
+          "call",
+          "added"
+        ],
+        "title": "CallAdded"
+      },
+      "CallChanged": {
+        "properties": {
+          "train": {
+            "type": "string",
+            "title": "Train"
+          },
+          "call": {
+            "type": "string",
+            "title": "Call"
+          },
+          "arr_delta_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arr Delta S"
+          },
+          "dep_delta_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dep Delta S"
+          },
+          "track": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track"
+          },
+          "activity": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "passenger",
+                    "operational",
+                    "pass"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "train",
+          "call",
+          "arr_delta_s",
+          "dep_delta_s",
+          "track",
+          "activity"
+        ],
+        "title": "CallChanged"
+      },
+      "CallElement": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "call",
+            "title": "Kind",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "track": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Track",
+            "type": "string"
+          },
+          "activity": {
+            "enum": [
+              "passenger",
+              "operational",
+              "pass"
+            ],
+            "title": "Activity",
+            "type": "string"
+          },
+          "arr": {
+            "anyOf": [
+              {
+                "maximum": 604800,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arr"
+          },
+          "dep": {
+            "anyOf": [
+              {
+                "maximum": 604800,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dep"
+          },
+          "min_dwell_s": {
+            "maximum": 86400,
+            "minimum": 0,
+            "title": "Min Dwell S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "track",
+          "activity",
+          "arr",
+          "dep",
+          "min_dwell_s"
+        ],
+        "title": "CallElement",
+        "type": "object"
+      },
+      "CallRemoved": {
+        "properties": {
+          "train": {
+            "type": "string",
+            "title": "Train"
+          },
+          "call": {
+            "type": "string",
+            "title": "Call"
+          },
+          "removed": {
+            "type": "boolean",
+            "const": true,
+            "title": "Removed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "train",
+          "call",
+          "removed"
+        ],
+        "title": "CallRemoved"
+      },
+      "Closure": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "closure",
+            "title": "Kind",
+            "type": "string"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/ResourceRef"
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          }
+        },
+        "required": [
+          "kind",
+          "resource",
+          "window"
+        ],
+        "title": "Closure",
+        "type": "object"
+      },
+      "Commit": {
+        "properties": {
+          "scenario_id": {
+            "type": "integer",
+            "title": "Scenario Id"
+          },
+          "rev": {
+            "type": "integer",
+            "title": "Rev"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "create",
+              "import",
+              "branch",
+              "edit",
+              "undo",
+              "redo"
+            ],
+            "title": "Kind"
+          },
+          "document_hash": {
+            "type": "string",
+            "title": "Document Hash"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenario_id",
+          "rev",
+          "kind",
+          "document_hash"
+        ],
+        "title": "Commit"
+      },
+      "CommitResult": {
+        "properties": {
+          "committed": {
+            "$ref": "#/components/schemas/Commit"
+          },
+          "validation": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ValidationOk"
+              },
+              {
+                "$ref": "#/components/schemas/ValidationFailed"
+              }
+            ],
+            "title": "Validation",
+            "discriminator": {
+              "propertyName": "status",
+              "mapping": {
+                "failed": "#/components/schemas/ValidationFailed",
+                "ok": "#/components/schemas/ValidationOk"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "committed",
+          "validation"
+        ],
+        "title": "CommitResult",
+        "description": "A committed revision, then the outcome of validating it, reported separately."
+      },
+      "ComparedEnd": {
+        "properties": {
+          "document_hash": {
+            "type": "string",
+            "title": "Document Hash"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "FEASIBLE",
+              "CONFLICTED",
+              "INCOMPLETE"
+            ],
+            "title": "Verdict"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "document_hash",
+          "verdict"
+        ],
+        "title": "ComparedEnd"
+      },
+      "Comparison": {
+        "properties": {
+          "a": {
+            "$ref": "#/components/schemas/ComparedEnd"
+          },
+          "b": {
+            "$ref": "#/components/schemas/ComparedEnd"
+          },
+          "trains": {
+            "$ref": "#/components/schemas/TrainChanges"
+          },
+          "calls": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CallChanged"
+                },
+                {
+                  "$ref": "#/components/schemas/CallAdded"
+                },
+                {
+                  "$ref": "#/components/schemas/CallRemoved"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Calls"
+          },
+          "destination_delay": {
+            "$ref": "#/components/schemas/DestinationDelay"
+          },
+          "passenger_arrival_delay": {
+            "$ref": "#/components/schemas/PassengerArrivalDelay"
+          },
+          "conflicts": {
+            "$ref": "#/components/schemas/ConflictChanges"
+          },
+          "findings": {
+            "$ref": "#/components/schemas/FindingCounts"
+          },
+          "infrastructure": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EntityChanges"
+            },
+            "type": "object",
+            "title": "Infrastructure"
+          },
+          "stock_types": {
+            "$ref": "#/components/schemas/EntityChanges"
+          },
+          "turnbacks": {
+            "$ref": "#/components/schemas/EntityChanges"
+          },
+          "disruptions": {
+            "$ref": "#/components/schemas/EntityChanges"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "a",
+          "b",
+          "trains",
+          "calls",
+          "destination_delay",
+          "passenger_arrival_delay",
+          "conflicts",
+          "findings",
+          "infrastructure",
+          "stock_types",
+          "turnbacks",
+          "disruptions"
+        ],
+        "title": "Comparison"
+      },
+      "ConflictChanges": {
+        "properties": {
+          "resolved": {
+            "items": {
+              "$ref": "#/components/schemas/ConflictRef"
+            },
+            "type": "array",
+            "title": "Resolved"
+          },
+          "introduced": {
+            "items": {
+              "$ref": "#/components/schemas/ConflictRef"
+            },
+            "type": "array",
+            "title": "Introduced"
+          },
+          "persisting": {
+            "items": {
+              "$ref": "#/components/schemas/PersistingConflict"
+            },
+            "type": "array",
+            "title": "Persisting"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "resolved",
+          "introduced",
+          "persisting"
+        ],
+        "title": "ConflictChanges"
+      },
+      "ConflictItem": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/Resource"
+          },
+          "first": {
+            "$ref": "#/components/schemas/ConflictSide"
+          },
+          "first_interval": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "First Interval"
+          },
+          "second": {
+            "$ref": "#/components/schemas/ConflictSide"
+          },
+          "second_interval": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Second Interval"
+          },
+          "gap_s": {
+            "type": "integer",
+            "title": "Gap S"
+          },
+          "deficit_s": {
+            "type": "integer",
+            "title": "Deficit S"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "kind",
+          "resource",
+          "first",
+          "first_interval",
+          "second",
+          "second_interval",
+          "gap_s",
+          "deficit_s",
+          "message"
+        ],
+        "title": "ConflictItem"
+      },
+      "ConflictMark": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/Resource"
+          },
+          "trains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Trains"
+          },
+          "window": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Window"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "kind",
+          "resource",
+          "trains",
+          "window"
+        ],
+        "title": "ConflictMark"
+      },
+      "ConflictRef": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "kind"
+        ],
+        "title": "ConflictRef"
+      },
+      "ConflictSide": {
+        "properties": {
+          "train": {
+            "type": "string",
+            "title": "Train"
+          },
+          "position": {
+            "type": "string",
+            "title": "Position"
+          },
+          "occurrence": {
+            "type": "integer",
+            "title": "Occurrence"
+          },
+          "services": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Services",
+            "description": "Both trains of a merged turnback occupation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "train",
+          "position",
+          "occurrence",
+          "services"
+        ],
+        "title": "ConflictSide"
+      },
+      "Connection": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Location"
+          },
+          "ends": {
+            "items": {
+              "$ref": "#/components/schemas/ElementEnd"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Ends"
+          },
+          "zones": {
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$"
+            },
+            "type": "array",
+            "title": "Zones"
+          },
+          "approach_s": {
+            "type": "integer",
+            "maximum": 3600.0,
+            "minimum": 0.0,
+            "title": "Approach S"
+          },
+          "release_s": {
+            "type": "integer",
+            "maximum": 3600.0,
+            "minimum": 0.0,
+            "title": "Release S"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "location",
+          "ends",
+          "zones",
+          "approach_s",
+          "release_s"
+        ],
+        "title": "Connection"
+      },
+      "Corridor": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/CorridorPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "points"
+        ],
+        "title": "Corridor"
+      },
+      "CorridorConflict": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/Resource"
+          },
+          "trains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Trains"
+          },
+          "window": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Window"
+          },
+          "chainage": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Chainage"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "kind",
+          "resource",
+          "trains",
+          "window",
+          "chainage"
+        ],
+        "title": "CorridorConflict"
+      },
+      "CorridorPoint": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Location"
+          },
+          "chainage_m": {
+            "type": "integer",
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Chainage M"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "location",
+          "chainage_m"
+        ],
+        "title": "CorridorPoint"
+      },
+      "CorridorPointView": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "chainage_m": {
+            "type": "integer",
+            "title": "Chainage M"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "location",
+          "name",
+          "chainage_m"
+        ],
+        "title": "CorridorPointView"
+      },
+      "CorridorView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/CorridorPointView"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "points"
+        ],
+        "title": "CorridorView"
+      },
+      "CoverageEntry": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "UNCHECKED_CONNECTION",
+              "UNCHECKED_DIRECTION"
+            ],
+            "title": "Code"
+          },
+          "train": {
+            "type": "string",
+            "title": "Train"
+          },
+          "position": {
+            "type": "string",
+            "title": "Position"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "train",
+          "position",
+          "message"
+        ],
+        "title": "CoverageEntry"
+      },
+      "Delay": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "delay",
+            "title": "Kind",
+            "type": "string"
+          },
+          "train": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Train",
+            "type": "string"
+          },
+          "call": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Call",
+            "type": "string"
+          },
+          "event": {
+            "enum": [
+              "arr",
+              "dep"
+            ],
+            "title": "Event",
+            "type": "string"
+          },
+          "not_before": {
+            "maximum": 604800,
+            "minimum": 0,
+            "title": "Not Before",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "train",
+          "call",
+          "event",
+          "not_before"
+        ],
+        "title": "Delay",
+        "type": "object"
+      },
+      "DestinationDelay": {
+        "properties": {
+          "per_train": {
+            "items": {
+              "$ref": "#/components/schemas/TrainDelay"
+            },
+            "type": "array",
+            "title": "Per Train"
+          },
+          "trains_delayed": {
+            "type": "integer",
+            "title": "Trains Delayed"
+          },
+          "total_s": {
+            "type": "integer",
+            "title": "Total S"
+          },
+          "max_s": {
+            "type": "integer",
+            "title": "Max S"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "per_train",
+          "trains_delayed",
+          "total_s",
+          "max_s"
+        ],
+        "title": "DestinationDelay"
+      },
+      "DisruptionMark": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "closure",
+              "speed_restriction"
+            ],
+            "title": "Kind"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/Resource"
+          },
+          "window": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Window"
+          },
+          "chainage": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Chainage"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "resource",
+          "window",
+          "chainage"
+        ],
+        "title": "DisruptionMark"
+      },
+      "ElementEnd": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "section",
+              "station_track"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Id"
+          },
+          "end": {
+            "type": "string",
+            "enum": [
+              "a",
+              "b"
+            ],
+            "title": "End"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "end"
+        ],
+        "title": "ElementEnd"
+      },
+      "EntityChanges": {
+        "properties": {
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added"
+          },
+          "removed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Removed"
+          },
+          "changed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Changed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "added",
+          "removed",
+          "changed"
+        ],
+        "title": "EntityChanges"
+      },
+      "FindingCounts": {
+        "properties": {
+          "a": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "A"
+          },
+          "b": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "B"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "a",
+          "b"
+        ],
+        "title": "FindingCounts"
+      },
+      "FindingItem": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "train": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Train"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "event": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "arr",
+                  "dep"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "deficit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deficit"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "s",
+                  "m"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "s for timing rules, m for lengths"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "services": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Services"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "train",
+          "position",
+          "event",
+          "ref",
+          "deficit",
+          "unit",
+          "message",
+          "services"
+        ],
+        "title": "FindingItem"
+      },
+      "History": {
+        "properties": {
+          "scenario": {
+            "$ref": "#/components/schemas/ScenarioInfo"
+          },
+          "revisions": {
+            "items": {
+              "$ref": "#/components/schemas/Revision"
+            },
+            "type": "array",
+            "title": "Revisions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenario",
+          "revisions"
+        ],
+        "title": "History"
+      },
+      "Horizon": {
+        "properties": {
+          "start": {
+            "type": "integer",
+            "maximum": 604800.0,
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "maximum": 604800.0,
+            "minimum": 0.0,
+            "title": "End"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Horizon"
+      },
+      "Infrastructure": {
+        "properties": {
+          "locations": {
+            "patternProperties": {
+              "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$": {
+                "$ref": "#/components/schemas/Location"
+              }
+            },
+            "type": "object",
+            "title": "Locations"
+          },
+          "station_tracks": {
+            "patternProperties": {
+              "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$": {
+                "$ref": "#/components/schemas/StationTrack"
+              }
+            },
+            "type": "object",
+            "title": "Station Tracks"
+          },
+          "sections": {
+            "patternProperties": {
+              "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$": {
+                "$ref": "#/components/schemas/Section"
+              }
+            },
+            "type": "object",
+            "title": "Sections"
+          },
+          "zones": {
+            "patternProperties": {
+              "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$": {
+                "$ref": "#/components/schemas/Zone"
+              }
+            },
+            "type": "object",
+            "title": "Zones"
+          },
+          "connections": {
+            "patternProperties": {
+              "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$": {
+                "$ref": "#/components/schemas/Connection"
+              }
+            },
+            "type": "object",
+            "title": "Connections"
+          },
+          "corridors": {
+            "patternProperties": {
+              "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$": {
+                "$ref": "#/components/schemas/Corridor"
+              }
+            },
+            "type": "object",
+            "title": "Corridors"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "locations",
+          "station_tracks",
+          "sections",
+          "zones",
+          "connections",
+          "corridors"
+        ],
+        "title": "Infrastructure"
+      },
+      "Location": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "station",
+              "halt",
+              "loop",
+              "junction",
+              "block_post"
+            ],
+            "title": "Kind"
+          },
+          "schematic": {
+            "$ref": "#/components/schemas/SchematicPoint"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "schematic"
+        ],
+        "title": "Location"
+      },
+      "Meta": {
+        "properties": {
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          },
+          "rules_version": {
+            "type": "integer",
+            "title": "Rules Version"
+          },
+          "format_version": {
+            "type": "integer",
+            "title": "Format Version"
+          },
+          "store_schema_version": {
+            "type": "integer",
+            "title": "Store Schema Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "engine_version",
+          "rules_version",
+          "format_version",
+          "store_schema_version"
+        ],
+        "title": "Meta"
+      },
+      "OccupationRow": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "section",
+              "station_track",
+              "zone"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "bars": {
+            "items": {
+              "$ref": "#/components/schemas/Bar"
+            },
+            "type": "array",
+            "title": "Bars"
+          },
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/ConflictMark"
+            },
+            "type": "array",
+            "title": "Conflicts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "label",
+          "location",
+          "bars",
+          "conflicts"
+        ],
+        "title": "OccupationRow"
+      },
+      "OccupationView": {
+        "properties": {
+          "document_hash": {
+            "type": "string",
+            "title": "Document Hash"
+          },
+          "horizon": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Horizon"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/OccupationRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "document_hash",
+          "horizon",
+          "rows"
+        ],
+        "title": "OccupationView"
+      },
+      "Origin": {
+        "properties": {
+          "scenario_id": {
+            "type": "integer",
+            "title": "Scenario Id"
+          },
+          "rev": {
+            "type": "integer",
+            "title": "Rev"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenario_id",
+          "rev"
+        ],
+        "title": "Origin"
+      },
+      "PassengerArrivalDelay": {
+        "properties": {
+          "calls_delayed": {
+            "type": "integer",
+            "title": "Calls Delayed"
+          },
+          "total_s": {
+            "type": "integer",
+            "title": "Total S"
+          },
+          "max_s": {
+            "type": "integer",
+            "title": "Max S"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "calls_delayed",
+          "total_s",
+          "max_s"
+        ],
+        "title": "PassengerArrivalDelay"
+      },
+      "PathOption": {
+        "properties": {
+          "elements": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CallElement"
+                },
+                {
+                  "$ref": "#/components/schemas/SectionElement"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "call": "#/components/schemas/CallElement",
+                  "section": "#/components/schemas/SectionElement"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Elements"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current"
+          },
+          "sections": {
+            "type": "integer",
+            "title": "Sections"
+          },
+          "minimum_running_s": {
+            "type": "integer",
+            "title": "Minimum Running S"
+          },
+          "available_s": {
+            "type": "integer",
+            "title": "Available S"
+          },
+          "fits": {
+            "type": "boolean",
+            "title": "Fits"
+          },
+          "via": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Via"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "elements",
+          "current",
+          "sections",
+          "minimum_running_s",
+          "available_s",
+          "fits",
+          "via"
+        ],
+        "title": "PathOption"
+      },
+      "PathOptions": {
+        "items": {
+          "$ref": "#/components/schemas/PathOption"
+        },
+        "type": "array",
+        "title": "PathOptions"
+      },
+      "PersistingConflict": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "deficit_delta_s": {
+            "type": "integer",
+            "title": "Deficit Delta S"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "kind",
+          "deficit_delta_s"
+        ],
+        "title": "PersistingConflict"
+      },
+      "Platform": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "length_m": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Length M"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "length_m"
+        ],
+        "title": "Platform"
+      },
+      "PreviewResult": {
+        "properties": {
+          "base_rev": {
+            "type": "integer",
+            "title": "Base Rev"
+          },
+          "document_hash": {
+            "type": "string",
+            "title": "Document Hash"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ValidationReport"
+          },
+          "comparison": {
+            "$ref": "#/components/schemas/Comparison"
+          },
+          "time_distance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeDistanceView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "base_rev",
+          "document_hash",
+          "validation",
+          "comparison"
+        ],
+        "title": "PreviewResult",
+        "description": "What an edit batch would produce, computed by the commit pipeline without writing."
+      },
+      "Problem": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemIssue"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "operation",
+                  "document"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer",
+            "description": "Edit rejections: where the batch failed"
+          },
+          "head_rev": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Rev",
+            "description": "Stale revisions: the current head"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "errors"
+        ],
+        "title": "Problem",
+        "description": "RFC 9457 problem details."
+      },
+      "ProblemIssue": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "pointer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pointer",
+            "description": "JSON Pointer into the request body"
+          },
+          "parameter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameter",
+            "description": "Query or path parameter"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "pointer",
+          "parameter",
+          "message"
+        ],
+        "title": "ProblemIssue"
+      },
+      "RecordedBatch": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "operations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Operations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "operations"
+        ],
+        "title": "RecordedBatch"
+      },
+      "Resource": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "section",
+              "station_track",
+              "zone"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "Resource"
+      },
+      "ResourceRef": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "section",
+              "station_track",
+              "zone"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "ResourceRef",
+        "type": "object"
+      },
+      "Revision": {
+        "properties": {
+          "rev": {
+            "type": "integer",
+            "title": "Rev"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "create",
+              "import",
+              "branch",
+              "edit",
+              "undo",
+              "redo"
+            ],
+            "title": "Kind"
+          },
+          "target_rev": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Rev"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "document_hash": {
+            "type": "string",
+            "title": "Document Hash"
+          },
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          },
+          "operations": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rev",
+          "kind",
+          "target_rev",
+          "summary",
+          "created_at",
+          "document_hash",
+          "engine_version",
+          "operations"
+        ],
+        "title": "Revision"
+      },
+      "Scenario": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "const": "switchyard.scenario",
+            "title": "Format"
+          },
+          "format_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Format Version"
+          },
+          "horizon": {
+            "$ref": "#/components/schemas/Horizon"
+          },
+          "infrastructure": {
+            "$ref": "#/components/schemas/Infrastructure"
+          },
+          "stock_types": {
+            "patternProperties": {
+              "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$": {
+                "$ref": "#/components/schemas/StockType"
+              }
+            },
+            "type": "object",
+            "title": "Stock Types"
+          },
+          "trains": {
+            "patternProperties": {
+              "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$": {
+                "$ref": "#/components/schemas/Train"
+              }
+            },
+            "type": "object",
+            "title": "Trains"
+          },
+          "turnbacks": {
+            "patternProperties": {
+              "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$": {
+                "$ref": "#/components/schemas/Turnback"
+              }
+            },
+            "type": "object",
+            "title": "Turnbacks"
+          },
+          "disruptions": {
+            "patternProperties": {
+              "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Closure"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SpeedRestriction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Delay"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "kind",
+                  "mapping": {
+                    "closure": "#/components/schemas/Closure",
+                    "delay": "#/components/schemas/Delay",
+                    "speed_restriction": "#/components/schemas/SpeedRestriction"
+                  }
+                }
+              }
+            },
+            "type": "object",
+            "title": "Disruptions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "format",
+          "format_version",
+          "horizon",
+          "infrastructure",
+          "stock_types",
+          "trains",
+          "turnbacks",
+          "disruptions"
+        ],
+        "title": "Scenario"
+      },
+      "ScenarioInfo": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Origin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "head_rev": {
+            "type": "integer",
+            "title": "Head Rev"
+          },
+          "head_hash": {
+            "type": "string",
+            "title": "Head Hash"
+          },
+          "undo": {
+            "$ref": "#/components/schemas/StackState"
+          },
+          "redo": {
+            "$ref": "#/components/schemas/StackState"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "created_at",
+          "origin",
+          "head_rev",
+          "head_hash",
+          "undo",
+          "redo"
+        ],
+        "title": "ScenarioInfo"
+      },
+      "ScenarioList": {
+        "items": {
+          "$ref": "#/components/schemas/ScenarioInfo"
+        },
+        "type": "array",
+        "title": "ScenarioList"
+      },
+      "SchematicPoint": {
+        "properties": {
+          "x": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": -1000000.0,
+            "title": "X"
+          },
+          "y": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": -1000000.0,
+            "title": "Y"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "SchematicPoint"
+      },
+      "Section": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "a": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "A"
+          },
+          "b": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "B"
+          },
+          "length_m": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Length M"
+          },
+          "line_speed_kmh": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Line Speed Kmh"
+          },
+          "directions": {
+            "type": "string",
+            "enum": [
+              "ab",
+              "ba",
+              "both"
+            ],
+            "title": "Directions"
+          },
+          "approach_s": {
+            "type": "integer",
+            "maximum": 3600.0,
+            "minimum": 0.0,
+            "title": "Approach S"
+          },
+          "release_s": {
+            "type": "integer",
+            "maximum": 3600.0,
+            "minimum": 0.0,
+            "title": "Release S"
+          },
+          "reversal_s": {
+            "type": "integer",
+            "maximum": 3600.0,
+            "minimum": 0.0,
+            "title": "Reversal S"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "a",
+          "b",
+          "length_m",
+          "line_speed_kmh",
+          "directions",
+          "approach_s",
+          "release_s",
+          "reversal_s"
+        ],
+        "title": "Section"
+      },
+      "SectionElement": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "section",
+            "title": "Kind",
+            "type": "string"
+          },
+          "section": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "section"
+        ],
+        "title": "SectionElement",
+        "type": "object"
+      },
+      "SpeedRestriction": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "speed_restriction",
+            "title": "Kind",
+            "type": "string"
+          },
+          "section": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Section",
+            "type": "string"
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          },
+          "speed_kmh": {
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Speed Kmh",
+            "type": "integer"
+          },
+          "extra_s": {
+            "maximum": 86400,
+            "minimum": 0,
+            "title": "Extra S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "section",
+          "window",
+          "speed_kmh",
+          "extra_s"
+        ],
+        "title": "SpeedRestriction",
+        "type": "object"
+      },
+      "StackState": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "target_rev": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Rev"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "available",
+          "target_rev"
+        ],
+        "title": "StackState"
+      },
+      "StationTrack": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Location"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "usable_length_m": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Usable Length M"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Platform"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "directions": {
+            "type": "string",
+            "enum": [
+              "ab",
+              "ba",
+              "both"
+            ],
+            "title": "Directions"
+          },
+          "approach_s": {
+            "type": "integer",
+            "maximum": 3600.0,
+            "minimum": 0.0,
+            "title": "Approach S"
+          },
+          "release_s": {
+            "type": "integer",
+            "maximum": 3600.0,
+            "minimum": 0.0,
+            "title": "Release S"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "location",
+          "label",
+          "usable_length_m",
+          "platform",
+          "directions",
+          "approach_s",
+          "release_s"
+        ],
+        "title": "StationTrack"
+      },
+      "StockType": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "length_m": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Length M"
+          },
+          "max_speed_kmh": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Max Speed Kmh"
+          },
+          "accel_s": {
+            "type": "integer",
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "Accel S"
+          },
+          "brake_s": {
+            "type": "integer",
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "Brake S"
+          },
+          "min_reversal_s": {
+            "type": "integer",
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "Min Reversal S"
+          },
+          "min_turnaround_s": {
+            "type": "integer",
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "Min Turnaround S"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "length_m",
+          "max_speed_kmh",
+          "accel_s",
+          "brake_s",
+          "min_reversal_s",
+          "min_turnaround_s"
+        ],
+        "title": "StockType"
+      },
+      "TimeDistanceView": {
+        "properties": {
+          "document_hash": {
+            "type": "string",
+            "title": "Document Hash"
+          },
+          "corridor": {
+            "$ref": "#/components/schemas/CorridorView"
+          },
+          "horizon": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Horizon"
+          },
+          "trains": {
+            "items": {
+              "$ref": "#/components/schemas/TrainLine"
+            },
+            "type": "array",
+            "title": "Trains"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/Block"
+            },
+            "type": "array",
+            "title": "Blocks"
+          },
+          "disruptions": {
+            "items": {
+              "$ref": "#/components/schemas/DisruptionMark"
+            },
+            "type": "array",
+            "title": "Disruptions"
+          },
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/CorridorConflict"
+            },
+            "type": "array",
+            "title": "Conflicts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "document_hash",
+          "corridor",
+          "horizon",
+          "trains",
+          "blocks",
+          "disruptions",
+          "conflicts"
+        ],
+        "title": "TimeDistanceView"
+      },
+      "TrackOption": {
+        "properties": {
+          "track": {
+            "type": "string",
+            "title": "Track"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current"
+          },
+          "connected_before": {
+            "type": "boolean",
+            "title": "Connected Before"
+          },
+          "connected_after": {
+            "type": "boolean",
+            "title": "Connected After"
+          },
+          "direction_permitted": {
+            "type": "boolean",
+            "title": "Direction Permitted"
+          },
+          "length_ok": {
+            "type": "boolean",
+            "title": "Length Ok"
+          },
+          "platform_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Ok"
+          },
+          "suitable": {
+            "type": "boolean",
+            "title": "Suitable"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "track",
+          "label",
+          "current",
+          "connected_before",
+          "connected_after",
+          "direction_permitted",
+          "length_ok",
+          "platform_ok",
+          "suitable"
+        ],
+        "title": "TrackOption"
+      },
+      "TrackOptions": {
+        "items": {
+          "$ref": "#/components/schemas/TrackOption"
+        },
+        "type": "array",
+        "title": "TrackOptions"
+      },
+      "Train": {
+        "properties": {
+          "headcode": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Headcode"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "passenger",
+              "freight",
+              "empty"
+            ],
+            "title": "Category"
+          },
+          "stock": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Stock"
+          },
+          "path": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CallElement"
+                },
+                {
+                  "$ref": "#/components/schemas/SectionElement"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "call": "#/components/schemas/CallElement",
+                  "section": "#/components/schemas/SectionElement"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Path"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "headcode",
+          "category",
+          "stock",
+          "path"
+        ],
+        "title": "Train"
+      },
+      "TrainChanges": {
+        "properties": {
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added"
+          },
+          "removed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Removed"
+          },
+          "path_changed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Path Changed"
+          },
+          "changed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Changed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "added",
+          "removed",
+          "path_changed",
+          "changed"
+        ],
+        "title": "TrainChanges"
+      },
+      "TrainDelay": {
+        "properties": {
+          "train": {
+            "type": "string",
+            "title": "Train"
+          },
+          "delta_s": {
+            "type": "integer",
+            "title": "Delta S"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "train",
+          "delta_s"
+        ],
+        "title": "TrainDelay"
+      },
+      "TrainLine": {
+        "properties": {
+          "train": {
+            "type": "string",
+            "title": "Train"
+          },
+          "headcode": {
+            "type": "string",
+            "title": "Headcode"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "passenger",
+              "freight",
+              "empty"
+            ],
+            "title": "Category"
+          },
+          "runs": {
+            "items": {
+              "items": {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Runs",
+            "description": "Polylines of [time, chainage] points"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "train",
+          "headcode",
+          "category",
+          "runs"
+        ],
+        "title": "TrainLine"
+      },
+      "Turnback": {
+        "properties": {
+          "inbound": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Inbound"
+          },
+          "outbound": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Outbound"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "inbound",
+          "outbound"
+        ],
+        "title": "Turnback"
+      },
+      "ValidationFailed": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "failed",
+            "title": "Status"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "detail"
+        ],
+        "title": "ValidationFailed",
+        "description": "Validation of a committed revision failed. The revision is still stored."
+      },
+      "ValidationOk": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          },
+          "report": {
+            "$ref": "#/components/schemas/ValidationReport"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "report"
+        ],
+        "title": "ValidationOk"
+      },
+      "ValidationReport": {
+        "properties": {
+          "document_hash": {
+            "type": "string",
+            "title": "Document Hash"
+          },
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          },
+          "rules_version": {
+            "type": "integer",
+            "title": "Rules Version"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "FEASIBLE",
+              "CONFLICTED",
+              "INCOMPLETE"
+            ],
+            "title": "Verdict"
+          },
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/ConflictItem"
+            },
+            "type": "array",
+            "title": "Conflicts"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/FindingItem"
+            },
+            "type": "array",
+            "title": "Findings"
+          },
+          "coverage": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageEntry"
+            },
+            "type": "array",
+            "title": "Coverage"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "document_hash",
+          "engine_version",
+          "rules_version",
+          "verdict",
+          "conflicts",
+          "findings",
+          "coverage"
+        ],
+        "title": "ValidationReport"
+      },
+      "Window": {
+        "additionalProperties": false,
+        "properties": {
+          "start": {
+            "maximum": 604800,
+            "minimum": 0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "end": {
+            "maximum": 604800,
+            "minimum": 0,
+            "title": "End",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Window",
+        "type": "object"
+      },
+      "Zone": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Location"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "location",
+          "label"
+        ],
+        "title": "Zone"
+      },
+      "DocumentSource": {
+        "additionalProperties": false,
+        "description": "Import a scenario document. It is validated like ``switchyard check``.",
+        "properties": {
+          "kind": {
+            "const": "document",
+            "title": "Kind",
+            "type": "string"
+          },
+          "document": {
+            "additionalProperties": true,
+            "title": "Document",
+            "type": "object"
+          }
+        },
+        "required": [
+          "kind",
+          "document"
+        ],
+        "title": "DocumentSource",
+        "type": "object"
+      },
+      "SampleSource": {
+        "additionalProperties": false,
+        "description": "Generate a deterministic synthetic scenario.",
+        "properties": {
+          "kind": {
+            "const": "sample",
+            "title": "Kind",
+            "type": "string"
+          },
+          "generator": {
+            "const": "regional",
+            "title": "Generator",
+            "type": "string"
+          },
+          "seed": {
+            "maximum": 9223372036854775807,
+            "minimum": 0,
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "generator",
+          "seed"
+        ],
+        "title": "SampleSource",
+        "type": "object"
+      },
+      "CreateScenarioRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "source": {
+            "discriminator": {
+              "mapping": {
+                "document": "#/components/schemas/DocumentSource",
+                "sample": "#/components/schemas/SampleSource"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DocumentSource"
+              },
+              {
+                "$ref": "#/components/schemas/SampleSource"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "name",
+          "source"
+        ],
+        "title": "CreateScenarioRequest",
+        "type": "object"
+      },
+      "BranchRequest": {
+        "additionalProperties": false,
+        "description": "Branch from ``rev`` of the scenario, or from its head when ``rev`` is null.",
+        "properties": {
+          "rev": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rev"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "BranchRequest",
+        "type": "object"
+      },
+      "RenameRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "RenameRequest",
+        "type": "object"
+      },
+      "AddTurnback": {
+        "additionalProperties": false,
+        "description": "Join two trains by a turnback, eliding the two endpoint events.",
+        "properties": {
+          "op": {
+            "const": "add_turnback",
+            "title": "Op",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inbound": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Inbound",
+            "type": "string"
+          },
+          "outbound": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Outbound",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "inbound",
+          "outbound"
+        ],
+        "title": "AddTurnback",
+        "type": "object"
+      },
+      "PutDisruption": {
+        "additionalProperties": false,
+        "description": "Add a disruption, or replace the one with the same id.",
+        "properties": {
+          "op": {
+            "const": "put_disruption",
+            "title": "Op",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "disruption": {
+            "discriminator": {
+              "mapping": {
+                "closure": "#/components/schemas/Closure",
+                "delay": "#/components/schemas/Delay",
+                "speed_restriction": "#/components/schemas/SpeedRestriction"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Closure"
+              },
+              {
+                "$ref": "#/components/schemas/SpeedRestriction"
+              },
+              {
+                "$ref": "#/components/schemas/Delay"
+              }
+            ],
+            "title": "Disruption"
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "disruption"
+        ],
+        "title": "PutDisruption",
+        "type": "object"
+      },
+      "RemoveDisruption": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "remove_disruption",
+            "title": "Op",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "title": "RemoveDisruption",
+        "type": "object"
+      },
+      "RemoveTurnback": {
+        "additionalProperties": false,
+        "description": "Remove a turnback, restoring the elided events (docs/rules.md §7.4).",
+        "properties": {
+          "op": {
+            "const": "remove_turnback",
+            "title": "Op",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "title": "RemoveTurnback",
+        "type": "object"
+      },
+      "ReplaceSegment": {
+        "additionalProperties": false,
+        "description": "Replace the path elements strictly between two calls of a train.",
+        "properties": {
+          "op": {
+            "const": "replace_segment",
+            "title": "Op",
+            "type": "string"
+          },
+          "train": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Train",
+            "type": "string"
+          },
+          "from_call": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "From Call",
+            "type": "string"
+          },
+          "to_call": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "To Call",
+            "type": "string"
+          },
+          "elements": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "call": "#/components/schemas/CallElement",
+                  "section": "#/components/schemas/SectionElement"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CallElement"
+                },
+                {
+                  "$ref": "#/components/schemas/SectionElement"
+                }
+              ]
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "train",
+          "from_call",
+          "to_call",
+          "elements"
+        ],
+        "title": "ReplaceSegment",
+        "type": "object"
+      },
+      "SetActivity": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "set_activity",
+            "title": "Op",
+            "type": "string"
+          },
+          "train": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Train",
+            "type": "string"
+          },
+          "call": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Call",
+            "type": "string"
+          },
+          "activity": {
+            "enum": [
+              "passenger",
+              "operational",
+              "pass"
+            ],
+            "title": "Activity",
+            "type": "string"
+          },
+          "min_dwell_s": {
+            "maximum": 86400,
+            "minimum": 0,
+            "title": "Min Dwell S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "train",
+          "call",
+          "activity",
+          "min_dwell_s"
+        ],
+        "title": "SetActivity",
+        "type": "object"
+      },
+      "SetTimes": {
+        "additionalProperties": false,
+        "description": "Set a call's stored arrival and departure exactly.",
+        "properties": {
+          "op": {
+            "const": "set_times",
+            "title": "Op",
+            "type": "string"
+          },
+          "train": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Train",
+            "type": "string"
+          },
+          "call": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Call",
+            "type": "string"
+          },
+          "arr": {
+            "anyOf": [
+              {
+                "maximum": 604800,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arr"
+          },
+          "dep": {
+            "anyOf": [
+              {
+                "maximum": 604800,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dep"
+          }
+        },
+        "required": [
+          "op",
+          "train",
+          "call",
+          "arr",
+          "dep"
+        ],
+        "title": "SetTimes",
+        "type": "object"
+      },
+      "SetTrack": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "set_track",
+            "title": "Op",
+            "type": "string"
+          },
+          "train": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Train",
+            "type": "string"
+          },
+          "call": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Call",
+            "type": "string"
+          },
+          "track": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Track",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "train",
+          "call",
+          "track"
+        ],
+        "title": "SetTrack",
+        "type": "object"
+      },
+      "Shift": {
+        "additionalProperties": false,
+        "description": "Move one event of a call and every later stored event of the train.",
+        "properties": {
+          "op": {
+            "const": "shift",
+            "title": "Op",
+            "type": "string"
+          },
+          "train": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "Train",
+            "type": "string"
+          },
+          "from_call": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+            "title": "From Call",
+            "type": "string"
+          },
+          "from_event": {
+            "enum": [
+              "arr",
+              "dep"
+            ],
+            "title": "From Event",
+            "type": "string"
+          },
+          "delta_s": {
+            "maximum": 86400,
+            "minimum": -86400,
+            "title": "Delta S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "train",
+          "from_call",
+          "from_event",
+          "delta_s"
+        ],
+        "title": "Shift",
+        "type": "object"
+      },
+      "EditRequest": {
+        "additionalProperties": false,
+        "description": "An edit batch for a stored scenario, based on its head revision.",
+        "properties": {
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "operations": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "add_turnback": "#/components/schemas/AddTurnback",
+                  "put_disruption": "#/components/schemas/PutDisruption",
+                  "remove_disruption": "#/components/schemas/RemoveDisruption",
+                  "remove_turnback": "#/components/schemas/RemoveTurnback",
+                  "replace_segment": "#/components/schemas/ReplaceSegment",
+                  "set_activity": "#/components/schemas/SetActivity",
+                  "set_times": "#/components/schemas/SetTimes",
+                  "set_track": "#/components/schemas/SetTrack",
+                  "shift": "#/components/schemas/Shift"
+                },
+                "propertyName": "op"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SetTimes"
+                },
+                {
+                  "$ref": "#/components/schemas/Shift"
+                },
+                {
+                  "$ref": "#/components/schemas/SetTrack"
+                },
+                {
+                  "$ref": "#/components/schemas/SetActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/ReplaceSegment"
+                },
+                {
+                  "$ref": "#/components/schemas/AddTurnback"
+                },
+                {
+                  "$ref": "#/components/schemas/RemoveTurnback"
+                },
+                {
+                  "$ref": "#/components/schemas/PutDisruption"
+                },
+                {
+                  "$ref": "#/components/schemas/RemoveDisruption"
+                }
+              ]
+            },
+            "maxItems": 10000,
+            "minItems": 1,
+            "title": "Operations",
+            "type": "array"
+          },
+          "base_rev": {
+            "minimum": 1,
+            "title": "Base Rev",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "operations",
+          "base_rev"
+        ],
+        "title": "EditRequest",
+        "type": "object"
+      },
+      "RevisionRequest": {
+        "additionalProperties": false,
+        "description": "Undo or redo, based on the scenario's head revision.",
+        "properties": {
+          "base_rev": {
+            "minimum": 1,
+            "title": "Base Rev",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "base_rev"
+        ],
+        "title": "RevisionRequest",
+        "type": "object"
+      }
+    }
+  }
+}

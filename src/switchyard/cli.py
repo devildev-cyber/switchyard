@@ -372,6 +372,12 @@ def _cmd_db_validate(args: argparse.Namespace) -> int:
     return _VERDICT_EXIT[report["verdict"]]
 
 
+def _cmd_serve(args: argparse.Namespace) -> int:
+    from switchyard.api.server import serve
+
+    return serve(Path(args.db), port=args.port, open_browser=not args.no_browser)
+
+
 def _cmd_canonicalize(args: argparse.Namespace) -> int:
     try:
         scenario = parse_document(_read(args.file))
@@ -481,6 +487,12 @@ def build_parser() -> argparse.ArgumentParser:
     db_validate.add_argument("--rev", type=int, help="revision (default: head)")
     db_validate.add_argument("--json", action="store_true", help="machine-readable report")
     db_validate.set_defaults(handler=_cmd_db_validate)
+
+    serve = commands.add_parser("serve", help="run the local workbench server")
+    serve.add_argument("db", help="store file (created if missing)")
+    serve.add_argument("--port", type=int, default=8765)
+    serve.add_argument("--no-browser", action="store_true", help="do not open a browser")
+    serve.set_defaults(handler=_cmd_serve)
 
     return parser
 
