@@ -36,6 +36,7 @@ format is defined in [scenario-format.md](scenario-format.md).
 │ switchyard.synth   deterministic synthetic regional networks                   │
 │ switchyard.edit    edit batches, track and route alternatives                  │
 │ switchyard.compare comparison of two documents and their results               │
+│ switchyard.exchange timetable CSV, HTML reports, CSV retime import             │
 └────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -48,6 +49,8 @@ Layering is enforced by a test that inspects imports.
 - `verify` may import **only** `model` and the standard library. It must stay
   an independent implementation of [rules.md](rules.md).
 - `edit` and `compare` may import `model` and `engine`.
+- `exchange` may import `model`, `engine` and `compare`, and only the
+  standard library besides.
 - `store` may import `model`, `engine` and `edit`.
 - `api` may import every package except `verify`, plus FastAPI, Starlette
   and uvicorn. `cli` may import anything.
@@ -375,11 +378,17 @@ All paths below start with `/api`; `{s}` is a scenario id and `{r}` a revision.
 | `GET …/revisions/{r}/options/tracks?train=&call=` | Track alternatives for a call ([edits.md §4](edits.md#4-editing-alternatives)) |
 | `GET …/revisions/{r}/options/paths?train=&from_call=&to_call=[&limit=]` | Route alternatives between two calls |
 | `POST /scenarios/{s}/edits` | Commit an edit batch with `base_rev`. `201` |
-| `POST /scenarios/{s}/edits:preview[?corridor=]` | Run the commit pipeline without writing |
+| `POST /scenarios/{s}/edits:preview[?corridor=&occupation=&kind=&location=]` | Run the commit pipeline without writing |
 | `POST /scenarios/{s}/undo`, `/redo` | Undo or redo, with `base_rev`. `201` |
 | `GET /compare?a=&a_rev=&b=&b_rev=` | Comparison report of any two revisions |
+| `GET …/revisions/{r}/export.json` | The document, indented, as a download |
+| `GET …/revisions/{r}/export.csv` | Timetable CSV ([exchange.md §1](exchange.md#1-timetable-csv)) |
+| `GET …/revisions/{r}/export.html[?compare_scenario=&compare_rev=]` | Printable HTML report, optionally with a comparison against another revision ([exchange.md §3](exchange.md#3-html-report)) |
+| `POST /scenarios/{s}/retime` | Turn a timetable CSV into an edit request based on `base_rev`, without committing ([exchange.md §2](exchange.md#2-retime-import)) |
 
-Exports are added in M7.
+Exports are sent with `Content-Disposition: attachment;
+filename="switchyard-{s}-r{r}.{ext}"`, as `application/json`,
+`text/csv; charset=utf-8` or `text/html; charset=utf-8`.
 
 **Caching.** Every response is sent with `Cache-Control: no-store`. A revision's
 content never changes, but scenario ids and revision numbers belong to one
@@ -391,7 +400,9 @@ hash as the `ETag`.
 documents, so the API accepts exactly what the command line accepts: duplicate
 keys, floats, non-NFC strings and unknown fields are rejected, and no value is
 coerced. A document imported through `POST /scenarios` is validated like
-`switchyard check`; its error pointers start with `/source/document`.
+`switchyard check`; its error pointers start with `/source/document`. The one
+exception is the `csv` string of a retime request, which may contain tabs and
+line breaks.
 
 **Commits.** Edits, undo and redo answer with the committed revision and then
 the outcome of validating it, separately:
@@ -410,7 +421,10 @@ is the new head.
 **Previews.** `edits:preview` runs the same pipeline as a commit and rejects
 the same batches. It returns the resulting document hash, its validation
 report, the comparison with the base revision and, with `?corridor=`, the
-time-distance view of the result.
+time-distance view of the result. With `?occupation=true` it also returns the
+occupation view of the result, filtered by `kind` and `location` like
+`views/occupation`, so the workbench draws every view of a draft from the
+same computation.
 
 **Problems.** Errors are RFC 9457 problem details (`application/problem+json`):
 
@@ -434,7 +448,7 @@ time-distance view of the result.
 | `413` | `too-large` |
 | `415` | `json-required` |
 | `421` | `host-not-allowed` |
-| `422` | `invalid-request`, `invalid-document`, `edit-rejected` (with `layer`), `no-op-edit`, `invalid-parameter`, `invalid-option-request` |
+| `422` | `invalid-request`, `invalid-document`, `edit-rejected` (with `layer`), `no-op-edit`, `invalid-parameter`, `invalid-option-request`, `retime-rejected` (pointers locate CSV rows) |
 | `500` | `store-corrupt`, `internal-error` |
 
 **Types.** `scripts/gen_api.py` writes the OpenAPI document and the TypeScript
@@ -460,70 +474,107 @@ are not used to parse them.
 
 ## 7. Frontend
 
+The workbench is a React and TypeScript single-page application in
+`frontend/`, built by Vite into `src/switchyard/web/dist` and served by the
+local server with the launch token embedded in the page.
+
 ### 7.1 State
 
-- **Server state** is managed by TanStack Query.
-  - Documents, reports and views are keyed by `(scenario, rev)`. They are
-    immutable, so they are cached indefinitely.
-  - Only the scenario head is refetched.
-- **UI state** uses React state and reducers: selection, viewport, panel
-  layout, the draft operation during a drag, and the comparison base.
-- **Previews** are ordered.
-  - Each preview request carries a monotonically increasing sequence number
-    and the `base_rev` it was computed against.
-  - A response is applied only if its sequence number is the latest one
-    issued and its `base_rev` equals the current head.
-  - Older responses are discarded, so a slow preview never replaces a newer
-    one during rapid dragging.
-  - Regression tests deliver responses out of order.
-- **Stale edits.** A `409` discards the draft, refetches the head and tells the
-  planner that the scenario changed elsewhere.
-- **Undo and redo** call the server. The client keeps no history of its own.
+- **Server state** is managed by TanStack Query, in memory only.
+  - Documents, reports, views, options and comparisons are keyed by
+    `(scenario, rev)` and never refetched: a revision never changes within one
+    launch of the server.
+  - The scenario list and the history (which carries the head) are refetched
+    after every write and when the window regains focus.
+  - Nothing is kept in persistent browser caches (§6), because another store
+    served later on the same port reuses scenario ids and revision numbers.
+- **Workbench state** is one reducer (`state/workbench.ts`): the open
+  scenario, the revision on display, the selection, the time window, the
+  views and panels, and notices. Drafts, the revision each draft was started
+  on, set-aside drafts and edit locks are kept **per scenario**, so switching
+  scenarios never mixes them up.
+- **The controller** (`state/controller.tsx`) owns every request that changes
+  or previews the scenario.
 
-### 7.2 Views
+### 7.2 Previews and commits
 
-All geometry comes from the engine. The frontend maps it to pixels.
+- **What is committed is what was previewed.** The request to commit
+  (`base_rev`, label and operations) is computed once from the draft. The
+  preview is keyed by that request and the views it returns. **Apply** is
+  enabled only when the preview on display has exactly that key, and it sends
+  that same request object.
+- **Ordering.** Previews are debounced, cancelled with an `AbortController`
+  when superseded, and numbered by `PreviewSequencer`. A response is accepted
+  only if it is the latest issued and still matches the open scenario, the
+  head and the draft. A result computed for another scenario or head is never
+  displayed, even while the next preview is pending.
+- **Views of a draft.** One preview returns the validation, the comparison
+  with the head, the time–distance view and the occupation view of the
+  result. All panels show the draft from that one computation.
+- **Successive edits.** Retiming builds on the draft's own pending times for
+  a call, not on the possibly older preview, so quick nudges are never lost.
+  Consecutive shifts of the same event add up into one operation.
+- **Stale edits.** A draft is tied to the head it was started on. If the head
+  moves for any reason other than this window's own write (another window,
+  the command line), the draft is **set aside**: it is not applied to a
+  timetable the planner has not seen. A `409` on commit does the same. The
+  planner can review the set-aside draft against the new head or drop it.
+- **Uncertain outcomes.** A commit, undo or redo that fails with a server
+  error or a network failure may or may not have been stored. The scenario is
+  locked against further edits. The history is reloaded (with retries), and
+  the revision after the base is compared with the request (`/batch`): the
+  same operations and label mean it was stored, an absent revision means it
+  was not, and anything else means the scenario changed elsewhere. Only then
+  is editing unlocked.
+- **Undo and redo** call the server and are disabled while a draft exists.
+  The client keeps no history of its own.
 
-- **Time-distance diagram**
-  - Time runs horizontally. Corridor chainage runs vertically.
-  - Shows train lines, optional blocking-time staircases, closures,
-    restrictions, conflicts and a comparison overlay.
-  - Dragging a call retimes it. Shift-drag shifts the train from that call
-    onward. The keyboard nudges by ±10 s and ±60 s.
-- **Resource occupation chart**
-  - Rows are station tracks, sections or zones. Bars show the core occupation
-    and the margins separately.
-  - Dragging a bar to another permitted track reassigns the platform.
-- **Infrastructure schematic**
-  - Drawn from the coordinates stored in the document.
-  - Shows directions, closures, the selected path, conflict markers and
-    unchecked connections.
-- **Conflict inspector**
-  - Conflicts, per-train findings and coverage items.
-  - For each item: the rule text, required and actual separation, the deficit
-    and a link into the diagram.
-- **Compare view**
-  - Delay measures, conflict changes and per-train deltas.
+### 7.3 Views and panels
 
-### 7.3 Main workflows
+All geometry comes from the engine; the frontend maps it to pixels.
 
-1. **Closure repair.**
-   1. Open a synthetic scenario.
-   2. Branch it and close a loop track.
-   3. Inspect the resulting single-track conflicts.
-   4. Retime a crossing to another loop.
-   5. Reassign a terminus platform.
-   6. Reach `FEASIBLE`.
-   7. Compare with the baseline and export.
-2. **Delay cascade.**
-   1. Inject a delay. This is one batch that adds a release time and shifts
-      the train.
-   2. Repair the knock-on headway and junction conflicts in two branches.
-   3. Compare the two repairs.
-3. **Midnight services.** Turnbacks and conflicts across 24:00 behave like any
-   others.
-4. **Concurrent tabs.** An edit made in one tab produces a `409` and a reload
-   in another tab.
+| View or panel | Content and editing |
+|---|---|
+| Time–distance diagram | Time horizontal, chainage vertical. Train lines by category, blocking times (of the selected train, or all), closures and restrictions, conflict marks, the current lines of trains a draft changes, and an optional comparison overlay. Call handles retime by drag or keyboard; Shift or Alt shifts the train. Wheel zoom, drag to pan. |
+| Occupation chart | Rows of station tracks (by station), sections or zones. Bars show the core occupation and the blocking margins. Dragging a platform visit to another track of the station reassigns it; the target rows are shaded by the track options (§6). |
+| Network schematic | The infrastructure from the document's coordinates, parallel tracks side by side, one-way sections with arrows. Closures, restrictions, conflicts, unchecked places and the selected train's path are marked. Selecting a resource opens the disruption editor on it. |
+| Issues | Conflicts, findings and coverage of the revision or draft, with conflicts the draft introduces tagged. Selecting one focuses the diagrams on it. |
+| Train | The selected train's calls with editable times and tracks, delay injection, and route alternatives. |
+| Disruptions | The scenario's disruptions, removal, and new closures, speed restrictions and delays. |
+| History | Revisions newest first: view an older revision read-only, compare it with the latest, branch from it. |
+| Compare | Any scenario and revision against the revision on display: verdicts, conflict changes, destination and passenger delay, per-train and per-call changes, entity changes, and a downloadable HTML comparison report. |
+
+The top bar holds scenario selection and management, the revision and
+verdict, undo and redo, exports (HTML report, CSV, JSON), and **Import
+times**, which turns a timetable CSV into draft changes through
+`POST …/retime`.
+
+### 7.4 End-to-end workflow
+
+`frontend/e2e/workflow.spec.ts` drives the installed application in a browser
+(§10). It starts the server itself on a fresh store and covers:
+
+1. creating the sample network (feasible);
+2. injecting a five-minute delay with a shift, from the preview to the
+   commit (conflicted);
+3. inspecting the resulting single-line conflict in the issues panel, the
+   diagram and the schematic;
+4. previewing a platform reassignment by dragging in the occupation chart, then
+   discarding it;
+5. repairing by holding the opposing train with keyboard shifts in the
+   time–distance diagram, and checking that the preview reports the conflict
+   resolved and the result feasible before applying;
+6. validating, then downloading the HTML report and CSV;
+7. comparing with the first revision, then with a branched, unrepaired
+   scenario;
+8. undo and redo;
+9. a stale edit: the scenario is changed through the API while a draft is
+   open, the commit is refused, the draft is set aside, reviewed and applied;
+10. stopping and restarting the server on the same store, reloading the page
+    and finding the scenario, its history, its verdict and undo intact.
+
+It also asserts that the page makes no request outside the local server and
+logs no errors.
 
 ---
 
@@ -538,6 +589,8 @@ All geometry comes from the engine. The frontend maps it to pixels.
 | `switchyard apply FILE BATCH [-o FILE] [--pretty]` | Apply an edit batch to a document file |
 | `switchyard diff A B [--json]` | Compare two documents |
 | `switchyard verify FILE` | Run the engine and the reference checker and compare their results. Exit status: 0 agreement, 5 disagreement, 1 invalid document, 2 usage or file error. |
+| `switchyard export FILE --format csv\|html [-o FILE]` | Write the timetable CSV or the HTML report, which includes validation ([exchange.md](exchange.md)) |
+| `switchyard retime FILE CSV [--label TEXT] [--base-rev N] [-o FILE]` | Turn an edited timetable CSV into an edit batch, or an edit request with `--base-rev`. A rejected CSV exits with status 1. |
 
 Store commands work on a store file (§5), which is created if missing:
 
@@ -551,6 +604,7 @@ Store commands work on a store file (§5), which is created if missing:
 | `switchyard db DB undo ID --base-rev N`, `redo ID --base-rev N` | Undo or redo |
 | `switchyard db DB branch ID [--rev N] --name NAME [--description TEXT]` | Branch a scenario from a revision |
 | `switchyard db DB validate ID [--rev N] [--json]` | Operational validation of a revision, with the exit status of `validate` |
+| `switchyard db DB export ID [--rev N] --format json\|csv\|html [--compare-to ID@REV] [-o FILE]` | Write a revision as an indented document, timetable CSV or HTML report; `--compare-to` adds a comparison with another revision to the report |
 
 A request whose `base_rev` is no longer the head exits with status 6 and
 names the current head. A rejected batch exits with status 1. When `db edit`
@@ -558,7 +612,6 @@ commits but validation then fails, it says so and still exits 0: the revision
 is stored.
 
 `switchyard serve DB [--port N] [--no-browser]` runs the local server (§6).
-Export is added in M7.
 
 ---
 
@@ -574,9 +627,9 @@ Export is added in M7.
 | Metamorphic | See below |
 | Persistence | See below |
 | API | Contract tests, the shared malformed-document corpus through raw-body parsing, host, token and CORS checks, post-commit validation failure |
-| Frontend | Unit tests for pure functions, component tests, ordered-preview tests, Playwright end-to-end workflows |
+| Frontend | Unit tests for the draft model, request ordering, commit reconciliation, retiming, scales and time parsing; the Playwright workflow of §7.4 against the installed release |
 | Determinism | Identical reports across processes and hash seeds; golden hashes of synthetic scenarios |
-| Offline | Non-loopback sockets are blocked during tests; built assets contain no external URLs |
+| Offline | Non-loopback sockets are blocked during tests; the built page and styles reference only local files; the release installs and the workflow runs with no network but loopback |
 
 Metamorphic properties:
 
@@ -624,19 +677,37 @@ instances.
 
 ### Packaging
 
-- `npm run build` writes the bundle into `src/switchyard/web/dist`, which is
-  included in the wheel.
+- `npm run build` writes the workbench into `src/switchyard/web/dist`, which is
+  not in Git but is included in the wheel.
 - The installed application is a Python package that serves its own UI. It
   needs no network access, CDN or Node at runtime.
-- An offline bundle consists of the Switchyard wheel and a wheelhouse of its
-  locked dependencies. It installs into an existing Python 3.12 interpreter
-  with `uv pip install --offline --no-index --find-links <wheelhouse>
-  switchyard`.
+- `scripts/package.sh` builds the release in `dist/release/`: the wheel,
+  a wheelhouse of the locked runtime dependencies as prebuilt wheels,
+  `requirements.txt` with their hashes, `install.sh`, a README and
+  `SHA256SUMS`, packed as `switchyard-VERSION-PLATFORM.tar.gz`.
+- `install.sh` needs only Python 3.12: it creates a virtual environment and
+  installs from the bundle with `pip --no-index --require-hashes`.
+- The bundle is for the platform it was built on, because `pydantic-core` is a
+  compiled wheel. `scripts/package.sh` is run on each target platform.
 - No interpreter or browser binaries are kept in the repository.
+
+### Offline verification
+
+`scripts/e2e.sh` checks the release the way a planner receives it:
+
+1. it builds the bundle and verifies its checksums;
+2. in a new, empty `HOME` with a minimal environment, and inside a network
+   namespace with only loopback (`unshare -rn`, where the system allows it),
+   it installs the bundle into a fresh virtual environment;
+3. it runs the Playwright workflow (§7.4) against that installation.
+
+Screenshots go to `dist/screenshots/` and the test report to
+`dist/test-results/`.
 
 ### Checks
 
-`scripts/check.sh` runs every linter, type checker and test suite.
+`scripts/check.sh` runs every linter, type checker and test suite, and builds
+the workbench. `scripts/check.sh e2e` runs §10's offline verification.
 
 ---
 
@@ -652,6 +723,8 @@ instances.
 | M5 | Local API with raw-body strict parsing, previews, view geometry, security measures and generated types |
 | M6 | Workbench UI: inspector, time-distance diagram, occupation chart, schematic, compare view, editing |
 | M7 | CSV and HTML export, CSV retime import, packaged wheel, offline bundle, end-to-end workflows, user guide |
+
+Version 0.1.0 contains M0 to M7.
 
 ---
 
@@ -697,6 +770,20 @@ Not part of the first release:
   ([rules.md §3](rules.md#3-infrastructure-model)).
 - The launch token protects the API from web pages, not from other programs
   run by the same user, which can read the served page.
+- The release has been built and verified on Linux x86-64. `install.sh` is a
+  POSIX shell script; there is no installer for Windows, and bundles for
+  other platforms must be built on them.
+- The workbench is tested with Chromium. Other current browsers are expected
+  to work but are not part of the automated tests.
+- Track and route alternatives are computed against the latest revision, not
+  against the draft, so they do not reflect other changes in the same draft.
+- Typing a time in the Train panel changes only that call; moving the rest of
+  the train is done with a shift.
+- Platform reassignment by drag is limited to station tracks of the same
+  station. Rerouting between stations uses route alternatives.
+- The workbench learns of changes made elsewhere (another window, another
+  server on the same store, the command line) when it next writes or when
+  its window regains focus, not instantly. The open draft is then set aside.
 - Conflict keys follow resource occurrences. A path edit that adds or removes
   an earlier visit of the same train to the same resource renumbers that
   resource's later occurrences, so a comparison across it may report a
