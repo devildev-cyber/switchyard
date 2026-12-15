@@ -591,6 +591,38 @@ class _Timetabler:
         return proportional_boundaries(dep, arr, self._weights(route, leg, stock))[after]
 
 
+def _earliest_behind(tt: _Timetabler, leader: _Run, route: _Route, stock: str, legs: int) -> int:
+    """Earliest departure on ``route`` that follows ``leader`` with block clearance.
+
+    Covers the first ``legs`` legs of ``route``, which must not contain holds:
+    every shared section must be entered only after the leader has released
+    it, and every shared station track only after the leader has left it.
+    """
+    probe = tt.schedule(route, stock, 0)
+    exits: dict[str, int] = {}
+    for leg, sections in enumerate(leader.route.legs):
+        for k, sid in enumerate(sections):
+            exits[sid] = tt.boundary_time(leader.route, leader.stock, leader.times, leg, k + 1)
+    departures = {
+        stop.track: dep
+        for stop, (_, dep) in zip(leader.route.stops, leader.times, strict=True)
+        if stop.track is not None and dep is not None
+    }
+    section_gap = SECTION_MARGINS["release_s"] + SECTION_MARGINS["approach_s"]
+    track_gap = TRACK_MARGINS["release_s"] + TRACK_MARGINS["approach_s"]
+    earliest = 0
+    for leg in range(legs):
+        for k, sid in enumerate(route.legs[leg]):
+            if sid in exits:
+                entry = tt.boundary_time(route, stock, probe, leg, k)
+                earliest = max(earliest, exits[sid] + section_gap - entry)
+        track = route.stops[leg + 1].track
+        arrival = probe[leg + 1][0]
+        if track in departures and arrival is not None:
+            earliest = max(earliest, departures[track] + track_gap - arrival)
+    return earliest
+
+
 def _hhmm(hour: int, minute: int = 0) -> int:
     return hour * HOUR + minute * MINUTE
 
@@ -618,11 +650,12 @@ def _build_runs(tt: _Timetabler) -> list[_Run]:
     }
 
     # Branch: hourly 2R; westbound trains cross the 2R of the same hour at Fenwick.
+    branch_e: dict[int, _Run] = {}
     branch_w: dict[int, _Run] = {}
     for h in range(5, 25):
         pattern = tt.schedule(_ROUTE_2R, "DMU2", _hhmm(h, 15))
         if h < 24:
-            add("2R", "passenger", "DMU2", "branch", _ROUTE_2R, pattern)
+            branch_e[h] = add("2R", "passenger", "DMU2", "branch", _ROUTE_2R, pattern)
         arr_e = pattern[3][0]
         assert arr_e is not None
         arrive_fnw = arr_e - 90
@@ -630,12 +663,17 @@ def _build_runs(tt: _Timetabler) -> list[_Run]:
         times = tt.schedule(_ROUTE_2K_BRANCH, "DMU2", departure, holds={1: arr_e + 150})
         branch_w[h] = add("2K", "passenger", "DMU2", "branch", _ROUTE_2K_BRANCH, times)
 
-    # Freight to Ravensmoor: wait in Coldwater Loop while the westbound branch train passes.
+    # Freight to Ravensmoor: follow the 2R of the same hour out of Kingsbridge
+    # and wait in Coldwater Loop while the westbound branch train passes.
     for h in (9, 13):
         crossing = branch_w[h].times[2][0]
         assert crossing is not None
         arrive_cdw = crossing - 150
         departure = (arrive_cdw - tt.offset(_ROUTE_6R, "FRT", 2, 0)) // TIME_GRID_S * TIME_GRID_S
+        # On some seeds the 2R has not cleared the first block by then. The
+        # freight then leaves the moment it has: rounding that up to the time
+        # grid could make it reach the loop too late for the crossing.
+        departure = max(departure, _earliest_behind(tt, branch_e[h], _ROUTE_6R, "FRT", legs=2))
         times = tt.schedule(_ROUTE_6R, "FRT", departure, holds={2: _round_up(crossing + 150)})
         add("6R", "freight", "FRT", "freight", _ROUTE_6R, times)
 
