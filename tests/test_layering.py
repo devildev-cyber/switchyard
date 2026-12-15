@@ -20,6 +20,7 @@ ALLOWED_INTERNAL: dict[str, set[str]] = {
     "verify": {"model"},
     "edit": {"model", "engine"},
     "compare": {"model", "engine"},
+    "store": {"model", "engine", "edit"},
 }
 # Third-party distributions each package may import.
 ALLOWED_EXTERNAL: dict[str, set[str]] = {
@@ -29,6 +30,7 @@ ALLOWED_EXTERNAL: dict[str, set[str]] = {
     "verify": set(),
     "edit": {"pydantic"},
     "compare": set(),
+    "store": set(),
 }
 PACKAGES = sorted(p.name for p in SRC.iterdir() if (p / "__init__.py").exists())
 

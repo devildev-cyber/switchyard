@@ -248,7 +248,8 @@ scenarios(id PK, name, description, created_at,
           origin_scenario, origin_rev, head_rev, archived)
 revisions(scenario_id, rev, blob_hash → blobs, kind, target_rev,
           batch, summary, created_at, engine_version,   PK(scenario_id, rev))
-validation_cache(blob_hash, engine_version, report)     -- derived, disposable
+validation_cache(blob_hash, engine_version, rules_version,
+                 report)                                -- derived, disposable
 ```
 
 The `kind` column takes the values `create`, `import`, `branch`, `edit`, `undo`
@@ -459,8 +460,26 @@ All geometry comes from the engine. The frontend maps it to pixels.
 | `switchyard diff A B [--json]` | Compare two documents |
 | `switchyard verify FILE` | Run the engine and the reference checker and compare their results. Exit status: 0 agreement, 5 disagreement, 1 invalid document, 2 usage or file error. |
 
-Store commands (`switchyard db …`) and the local server (`switchyard serve`)
-are described in §5 and §6. Export is added in M7.
+Store commands work on a store file (§5), which is created if missing:
+
+| Command | Purpose |
+|---|---|
+| `switchyard db DB import FILE --name NAME [--description TEXT]` | Create a scenario from a document |
+| `switchyard db DB list` | List scenarios with their heads and origins |
+| `switchyard db DB log ID` | Revision history and the undo and redo targets |
+| `switchyard db DB show ID [--rev N] [-o FILE] [--pretty]` | Write a revision's document |
+| `switchyard db DB edit ID BATCH` | Commit an edit batch (`base_rev` is part of the batch), then validate the new head |
+| `switchyard db DB undo ID --base-rev N`, `redo ID --base-rev N` | Undo or redo |
+| `switchyard db DB branch ID [--rev N] --name NAME [--description TEXT]` | Branch a scenario from a revision |
+| `switchyard db DB validate ID [--rev N] [--json]` | Operational validation of a revision, with the exit status of `validate` |
+
+A request whose `base_rev` is no longer the head exits with status 6 and
+names the current head. A rejected batch exits with status 1. When `db edit`
+commits but validation then fails, it says so and still exits 0: the revision
+is stored.
+
+The local server (`switchyard serve`) is described in §6. Export is added in
+M7.
 
 ---
 

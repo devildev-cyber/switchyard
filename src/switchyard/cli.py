@@ -14,10 +14,11 @@ import sys
 import time
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from switchyard import __version__
 from switchyard.compare import compare
-from switchyard.edit import EditBatch, EditRejected, apply_batch
+from switchyard.edit import EditBatch, EditRejected, EditRequest, apply_batch
 from switchyard.engine import validate
 from switchyard.model import (
     InvalidDocument,
@@ -30,6 +31,14 @@ from switchyard.model import (
 )
 from switchyard.model.issues import Issue
 from switchyard.model.timefmt import format_time
+from switchyard.store import (
+    NoOpEdit,
+    NothingToRedo,
+    NothingToUndo,
+    StaleRevision,
+    Store,
+    StoreError,
+)
 from switchyard.synth import generate_regional
 from switchyard.verify import check
 
@@ -39,6 +48,7 @@ EXIT_USAGE = 2
 EXIT_CONFLICTED = 3
 EXIT_INCOMPLETE = 4
 EXIT_DISAGREE = 5
+EXIT_STALE = 6
 
 _VERDICT_EXIT = {"FEASIBLE": EXIT_OK, "CONFLICTED": EXIT_CONFLICTED, "INCOMPLETE": EXIT_INCOMPLETE}
 
@@ -250,6 +260,118 @@ def _cmd_diff(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _store(args: argparse.Namespace) -> Store:
+    return Store(args.db)
+
+
+def _print_commit(commit: Any) -> None:
+    print(
+        f"scenario {commit.scenario_id} revision {commit.rev} ({commit.kind}) "
+        f"sha256 {commit.document_hash}"
+    )
+
+
+def _cmd_db_import(args: argparse.Namespace) -> int:
+    scenario = _load_or_report(args.file)
+    if scenario is None:
+        return EXIT_INVALID
+    _print_commit(_store(args).create_scenario(scenario, args.name, args.description))
+    return EXIT_OK
+
+
+def _cmd_db_list(args: argparse.Namespace) -> int:
+    for info in _store(args).list_scenarios():
+        origin = info["origin"]
+        branch = f"  (from {origin['scenario_id']}@{origin['rev']})" if origin else ""
+        print(f"{info['id']}  {info['name']}  head {info['head_rev']}{branch}")
+    return EXIT_OK
+
+
+def _cmd_db_log(args: argparse.Namespace) -> int:
+    store = _store(args)
+    info = store.scenario(args.scenario)
+    for rev in store.revisions(args.scenario):
+        mark = "*" if rev["rev"] == info["head_rev"] else " "
+        digest = rev["document_hash"][:12]
+        print(f"{mark} {rev['rev']:>4}  {rev['kind']:<6}  {digest}  {rev['summary']}")
+    targets = {
+        name: f"revision {info[name]['target_rev']}" if info[name]["available"] else "-"
+        for name in ("undo", "redo")
+    }
+    print(f"undo: {targets['undo']}  redo: {targets['redo']}")
+    return EXIT_OK
+
+
+def _cmd_db_show(args: argparse.Namespace) -> int:
+    _, scenario = _store(args).document(args.scenario, args.rev)
+    _write(args.output, _serialize(scenario, args.pretty))
+    return EXIT_OK
+
+
+def _cmd_db_edit(args: argparse.Namespace) -> int:
+    try:
+        request = parse_model(_read(args.batch), EditRequest)
+    except InvalidDocument as exc:
+        _print_issues("invalid edit request", exc.issues)
+        return EXIT_INVALID
+    store = _store(args)
+    try:
+        commit = store.commit_edit(args.scenario, request)
+    except StaleRevision as exc:
+        print(f"switchyard: {exc}", file=sys.stderr)
+        return EXIT_STALE
+    except EditRejected as exc:
+        _print_issues(f"edit rejected ({exc.layer})", exc.issues)
+        return EXIT_INVALID
+    except NoOpEdit as exc:
+        print(f"switchyard: {exc}", file=sys.stderr)
+        return EXIT_INVALID
+    _print_commit(commit)
+    # The edit is committed. A failure from here on does not undo it.
+    try:
+        report = store.validation(commit.scenario_id, commit.rev)
+    except Exception as exc:  # reported, never raised: the revision is stored
+        print(f"switchyard: committed, but validation failed: {exc}", file=sys.stderr)
+        return EXIT_OK
+    print(f"validation: {report['verdict']}, {len(report['conflicts'])} conflict(s)")
+    return EXIT_OK
+
+
+def _cmd_db_history(args: argparse.Namespace) -> int:
+    store = _store(args)
+    try:
+        commit = (store.undo if args.command_name == "undo" else store.redo)(
+            args.scenario, args.base_rev
+        )
+    except StaleRevision as exc:
+        print(f"switchyard: {exc}", file=sys.stderr)
+        return EXIT_STALE
+    except (NothingToUndo, NothingToRedo) as exc:
+        print(f"switchyard: {exc}", file=sys.stderr)
+        return EXIT_INVALID
+    _print_commit(commit)
+    return EXIT_OK
+
+
+def _cmd_db_branch(args: argparse.Namespace) -> int:
+    _print_commit(_store(args).branch(args.scenario, args.rev, args.name, args.description))
+    return EXIT_OK
+
+
+def _cmd_db_validate(args: argparse.Namespace) -> int:
+    store = _store(args)
+    rev = store.head(args.scenario) if args.rev is None else args.rev
+    report = store.validation(args.scenario, rev)
+    if args.json:
+        _write(None, json.dumps(report, indent=2, ensure_ascii=False).encode() + b"\n")
+    else:
+        print(
+            f"{report['verdict']}: {len(report['conflicts'])} conflict(s), "
+            f"{len(report['findings'])} finding(s), {len(report['coverage'])} unchecked item(s)"
+        )
+    return _VERDICT_EXIT[report["verdict"]]
+
+
 def _cmd_canonicalize(args: argparse.Namespace) -> int:
     try:
         scenario = parse_document(_read(args.file))
@@ -311,6 +433,55 @@ def build_parser() -> argparse.ArgumentParser:
     diff_cmd.add_argument("b", help="the later document")
     diff_cmd.add_argument("--json", action="store_true", help="machine-readable report")
     diff_cmd.set_defaults(handler=_cmd_diff)
+
+    db = commands.add_parser("db", help="work with a scenario store")
+    db.add_argument("db", help="store file (created if missing)")
+    db_commands = db.add_subparsers(dest="command_name", required=True, metavar="COMMAND")
+
+    db_import = db_commands.add_parser("import", help="store a document as a new scenario")
+    db_import.add_argument("file", help="scenario document, or - for standard input")
+    db_import.add_argument("--name", required=True)
+    db_import.add_argument("--description", default="")
+    db_import.set_defaults(handler=_cmd_db_import)
+
+    db_list = db_commands.add_parser("list", help="list scenarios")
+    db_list.set_defaults(handler=_cmd_db_list)
+
+    db_log = db_commands.add_parser("log", help="show a scenario's revisions")
+    db_log.add_argument("scenario", type=int)
+    db_log.set_defaults(handler=_cmd_db_log)
+
+    db_show = db_commands.add_parser("show", help="write a revision's document")
+    db_show.add_argument("scenario", type=int)
+    db_show.add_argument("--rev", type=int, help="revision (default: head)")
+    db_show.add_argument("-o", "--output", help="output file (default: standard output)")
+    db_show.add_argument("--pretty", action="store_true", help="indented output")
+    db_show.set_defaults(handler=_cmd_db_show)
+
+    db_edit = db_commands.add_parser("edit", help="commit an edit request")
+    db_edit.add_argument("scenario", type=int)
+    db_edit.add_argument("batch", help="edit request with base_rev (JSON)")
+    db_edit.set_defaults(handler=_cmd_db_edit)
+
+    for name in ("undo", "redo"):
+        history = db_commands.add_parser(name, help=f"{name} the last edit")
+        history.add_argument("scenario", type=int)
+        history.add_argument("--base-rev", type=int, required=True, help="the current head")
+        history.set_defaults(handler=_cmd_db_history)
+
+    db_branch = db_commands.add_parser("branch", help="branch a scenario from a revision")
+    db_branch.add_argument("scenario", type=int)
+    db_branch.add_argument("--rev", type=int, help="revision (default: head)")
+    db_branch.add_argument("--name", required=True)
+    db_branch.add_argument("--description", default="")
+    db_branch.set_defaults(handler=_cmd_db_branch)
+
+    db_validate = db_commands.add_parser("validate", help="validate a revision")
+    db_validate.add_argument("scenario", type=int)
+    db_validate.add_argument("--rev", type=int, help="revision (default: head)")
+    db_validate.add_argument("--json", action="store_true", help="machine-readable report")
+    db_validate.set_defaults(handler=_cmd_db_validate)
+
     return parser
 
 
@@ -319,6 +490,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         result: int = args.handler(args)
     except _FileError as exc:
+        print(f"switchyard: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    except StoreError as exc:
         print(f"switchyard: {exc}", file=sys.stderr)
         return EXIT_USAGE
     return result
