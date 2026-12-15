@@ -111,6 +111,8 @@ uv run python scripts/benchmark.py   # validation timings
   means.
 - [docs/scenario-format.md](docs/scenario-format.md): the scenario document
   format.
+- [docs/edits.md](docs/edits.md): edit batches, editing alternatives and
+  scenario comparison.
 - [docs/architecture.md](docs/architecture.md): the components, persistence,
   API, frontend, testing and development plan.
 

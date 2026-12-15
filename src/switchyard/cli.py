@@ -16,6 +16,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from switchyard import __version__
+from switchyard.compare import compare
+from switchyard.edit import EditBatch, EditRejected, apply_batch
 from switchyard.engine import validate
 from switchyard.model import (
     InvalidDocument,
@@ -24,7 +26,9 @@ from switchyard.model import (
     document_hash,
     document_pretty_bytes,
     parse_document,
+    parse_model,
 )
+from switchyard.model.issues import Issue
 from switchyard.model.timefmt import format_time
 from switchyard.synth import generate_regional
 from switchyard.verify import check
@@ -119,10 +123,7 @@ def _load_or_report(path: str) -> Scenario | None:
     try:
         return parse_document(_read(path))
     except InvalidDocument as exc:
-        print(f"switchyard: invalid document: {len(exc.issues)} issue(s)", file=sys.stderr)
-        for issue in exc.issues:
-            pointer = issue.pointer if issue.pointer is not None else "-"
-            print(f"  {issue.code}  {pointer}  {issue.message}", file=sys.stderr)
+        _print_issues("invalid document", exc.issues)
         return None
 
 
@@ -192,6 +193,63 @@ def _cmd_verify(args: argparse.Namespace) -> int:
     return EXIT_DISAGREE
 
 
+def _print_issues(title: str, issues: Sequence[Issue]) -> None:
+    print(f"switchyard: {title}: {len(issues)} issue(s)", file=sys.stderr)
+    for issue in issues:
+        pointer = issue.pointer if issue.pointer is not None else "-"
+        print(f"  {issue.code}  {pointer}  {issue.message}", file=sys.stderr)
+
+
+def _cmd_apply(args: argparse.Namespace) -> int:
+    scenario = _load_or_report(args.file)
+    if scenario is None:
+        return EXIT_INVALID
+    try:
+        batch = parse_model(_read(args.batch), EditBatch)
+    except InvalidDocument as exc:
+        _print_issues("invalid edit batch", exc.issues)
+        return EXIT_INVALID
+    try:
+        result = apply_batch(scenario, batch)
+    except EditRejected as exc:
+        _print_issues(f"edit rejected ({exc.layer})", exc.issues)
+        return EXIT_INVALID
+    _write(args.output, _serialize(result, args.pretty))
+    print(f"sha256 {document_hash(result)}", file=sys.stderr)
+    return EXIT_OK
+
+
+def _cmd_diff(args: argparse.Namespace) -> int:
+    a = _load_or_report(args.a)
+    b = _load_or_report(args.b)
+    if a is None or b is None:
+        return EXIT_INVALID
+    report = compare(a, b)
+    if args.json:
+        _write(None, json.dumps(report, indent=2, ensure_ascii=False).encode() + b"\n")
+        return EXIT_OK
+    conflicts = report["conflicts"]
+    destination = report["destination_delay"]
+    passenger = report["passenger_arrival_delay"]
+    trains = report["trains"]
+    lines = [
+        f"verdict: {report['a']['verdict']} -> {report['b']['verdict']}",
+        f"conflicts: {len(conflicts['resolved'])} resolved, "
+        f"{len(conflicts['introduced'])} introduced, {len(conflicts['persisting'])} persisting",
+        f"destination delay: {destination['trains_delayed']} train(s) late, "
+        f"total {destination['total_s']} s, max {destination['max_s']} s",
+        f"passenger arrival delay: {passenger['calls_delayed']} call(s) late, "
+        f"total {passenger['total_s']} s, max {passenger['max_s']} s",
+        f"trains: {len(trains['added'])} added, {len(trains['removed'])} removed, "
+        f"{len(trains['changed'])} changed ({len(trains['path_changed'])} rerouted); "
+        f"{len(report['calls'])} call change(s)",
+    ]
+    for name in ("resolved", "introduced"):
+        lines += [f"  {name}: {c['kind']}  {c['key']}" for c in conflicts[name]]
+    _write(None, ("\n".join(lines) + "\n").encode())
+    return EXIT_OK
+
+
 def _cmd_canonicalize(args: argparse.Namespace) -> int:
     try:
         scenario = parse_document(_read(args.file))
@@ -240,6 +298,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify_cmd.add_argument("file", help="scenario document, or - for standard input")
     verify_cmd.set_defaults(handler=_cmd_verify)
+
+    apply_cmd = commands.add_parser("apply", help="apply an edit batch to a document")
+    apply_cmd.add_argument("file", help="scenario document, or - for standard input")
+    apply_cmd.add_argument("batch", help="edit batch (JSON)")
+    apply_cmd.add_argument("-o", "--output", help="output file (default: standard output)")
+    apply_cmd.add_argument("--pretty", action="store_true", help="indented output")
+    apply_cmd.set_defaults(handler=_cmd_apply)
+
+    diff_cmd = commands.add_parser("diff", help="compare two scenario documents")
+    diff_cmd.add_argument("a", help="the earlier document")
+    diff_cmd.add_argument("b", help="the later document")
+    diff_cmd.add_argument("--json", action="store_true", help="machine-readable report")
+    diff_cmd.set_defaults(handler=_cmd_diff)
     return parser
 
 

@@ -18,6 +18,8 @@ ALLOWED_INTERNAL: dict[str, set[str]] = {
     "synth": {"model", "engine"},
     # The reference checker is an independent implementation of the rules.
     "verify": {"model"},
+    "edit": {"model", "engine"},
+    "compare": {"model", "engine"},
 }
 # Third-party distributions each package may import.
 ALLOWED_EXTERNAL: dict[str, set[str]] = {
@@ -25,6 +27,8 @@ ALLOWED_EXTERNAL: dict[str, set[str]] = {
     "engine": {"pydantic"},
     "synth": set(),
     "verify": set(),
+    "edit": {"pydantic"},
+    "compare": set(),
 }
 PACKAGES = sorted(p.name for p in SRC.iterdir() if (p / "__init__.py").exists())
 

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from switchyard.model.canonical import canonical_bytes, parse_strict, pretty_bytes, sha256_hex
 from switchyard.model.frozen import owned_copy
@@ -44,6 +44,23 @@ def validate_data(raw: dict[str, Any]) -> Scenario:
     if issues:
         raise InvalidDocument(issues)
     return scenario
+
+
+def parse_model[M: BaseModel](data: bytes, model: type[M]) -> M:
+    """Strictly parse bytes into another strict model, such as an edit batch.
+
+    The JSON and schema layers apply exactly as for documents. Raises
+    InvalidDocument with JSON Pointers into the parsed data.
+    """
+    return validate_model(parse_strict(data), model)
+
+
+def validate_model[M: BaseModel](raw: dict[str, Any], model: type[M]) -> M:
+    """Validate strictly parsed data against a strict model; ``raw`` is not modified."""
+    try:
+        return model.model_validate(owned_copy(raw), strict=True)
+    except ValidationError as exc:
+        raise InvalidDocument(_schema_issues(exc, raw)) from None
 
 
 def document_data(scenario: Scenario) -> dict[str, Any]:

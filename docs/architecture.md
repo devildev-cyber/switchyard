@@ -277,12 +277,12 @@ and `redo`.
 ### 5.3 Edits, atomicity and concurrency
 
 An edit is a batch `{base_rev, label, operations[]}` of typed domain
-operations:
+operations, defined in [edits.md](edits.md):
 
 - set call times;
 - shift a train from a call onward;
 - set a call's track;
-- replace a path segment with a permitted alternative;
+- replace a path segment, for example with a suggested route;
 - set a call's activity;
 - add or remove a turnback;
 - add, update or remove a disruption.
@@ -326,9 +326,9 @@ comparison.
 
 ### 5.5 Comparison
 
-Any two revisions can be compared, including revisions of different scenarios.
-Trains are matched by id and calls by `(train id, call id)`. The comparison
-reports:
+Any two revisions can be compared, including revisions of different scenarios
+([edits.md §5](edits.md#5-comparison)). Trains are matched by id and calls by
+`(train id, call id)`. The comparison reports:
 
 - per call: arrival and departure deltas, track changes and path changes;
 - **destination delay**: the arrival delta at each train's last call,
@@ -455,10 +455,12 @@ All geometry comes from the engine. The frontend maps it to pixels.
 | `switchyard check FILE [--json]` | Strict structural validation. Exit status: 0 valid, 1 invalid, 2 usage or file error. |
 | `switchyard canonicalize FILE [-o FILE] [--pretty]` | Rewrite a document in canonical form and print its hash |
 | `switchyard validate FILE [--json]` | Operational validation. Exit status: 0 feasible, 3 conflicted, 4 incomplete, 1 invalid document, 2 usage or file error. |
+| `switchyard apply FILE BATCH [-o FILE] [--pretty]` | Apply an edit batch to a document file |
+| `switchyard diff A B [--json]` | Compare two documents |
 | `switchyard verify FILE` | Run the engine and the reference checker and compare their results. Exit status: 0 agreement, 5 disagreement, 1 invalid document, 2 usage or file error. |
 
-Editing (`apply`), comparison (`diff`) and export are added with the edit
-operations and the store (§11).
+Store commands (`switchyard db …`) and the local server (`switchyard serve`)
+are described in §5 and §6. Export is added in M7.
 
 ---
 
