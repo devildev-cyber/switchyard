@@ -34,7 +34,7 @@ describe("createClient", () => {
       seen.push({ url, init });
       return new Response(JSON.stringify(commit), { status: 201 });
     }) as typeof fetch;
-    const call = createClient("secret", fetcher);
+    const { call } = createClient("secret", fetcher);
     const result = await call("POST /api/scenarios/{scenario_id}/edits", {
       path: { scenario_id: 1 },
       body: { base_rev: 1, label: "late", operations: [] },
@@ -59,7 +59,7 @@ describe("createClient", () => {
     };
     const fetcher = (async () =>
       new Response(JSON.stringify(problem), { status: 409 })) as unknown as typeof fetch;
-    const call = createClient("secret", fetcher);
+    const { call } = createClient("secret", fetcher);
     const attempt = call("POST /api/scenarios/{scenario_id}/undo", {
       path: { scenario_id: 1 },
       body: { base_rev: 2 },

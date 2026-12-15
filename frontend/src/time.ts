@@ -31,3 +31,25 @@ export function formatClockTime(seconds: number): { clock: string; dayOffset: nu
     dayOffset: Math.floor(seconds / DAY),
   };
 }
+
+/**
+ * Parse a timetable time: `H:MM`, `HH:MM:SS`, hours continuing past 24, or
+ * `HH:MM:SS+N` with a day offset. Returns null for anything else.
+ */
+export function parseTimetableTime(text: string): number | null {
+  const match = /^\s*(\d{1,3}):([0-5]\d)(?::([0-5]\d))?(?:\s*\+(\d))?\s*$/.exec(text);
+  if (match === null) {
+    return null;
+  }
+  const [, h, m, s, day] = match;
+  return (
+    Number(h) * 3600 + Number(m) * 60 + Number(s ?? 0) + Number(day ?? 0) * DAY
+  );
+}
+
+/** A compact label for an axis tick: HH:MM, with seconds only when needed. */
+export function formatTick(seconds: number): string {
+  const { clock, dayOffset } = formatClockTime(Math.max(0, Math.round(seconds)));
+  const short = clock.endsWith(":00") ? clock.slice(0, 5) : clock;
+  return dayOffset > 0 ? `${short}+${dayOffset}` : short;
+}
