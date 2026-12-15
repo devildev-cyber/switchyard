@@ -187,34 +187,48 @@ call (section)+ call (section)+ … call
 - Between consecutive elements the train passes the connection joining them,
   if one exists (§4.4).
 
-Each path element has a **position**: its 0-based index in the path. The
-connection between positions `i` and `i+1` has position `i+½`, written
-`i:c`.
+**Positions.**
+
+- Each path element has a position: its 0-based index in the path, written
+  as a decimal string such as `"3"`.
+- The connection passage between elements `i` and `i+1` has position `"i:c"`,
+  for example `"3:c"`.
+- Positions are ordered by `2i` for element `i` and `2i + 1` for passage
+  `i:c`.
+
+**Event times of a call.**
+
+- `arr` and `dep` are the stored times.
+- The **effective** times fill in the events that a turnback elides (§7.2):
+  - the outbound train's first call takes the inbound train's last `arr` as
+    its effective `arr`;
+  - the inbound train's last call takes the outbound train's first `dep` as
+    its effective `dep`.
+- Every other effective time equals the stored time.
 
 ### 4.2 Minimum running time of a section traversal
 
 For section `s` traversed by a train with stock type `k` on leg `L`:
 
 ```
-v     = min(s.line_speed_kmh, k.max_speed_kmh, speed of every restriction applying to s on L)
+v     = min(s.line_speed_kmh, k.max_speed_kmh, speed_kmh of every restriction applying to s on L)
 w     = ⌈ s.length_m · 18 / (5 · v) ⌉
       + k.accel_s   if s is the first section of L and L starts at a stop
       + k.brake_s   if s is the last section of L and L ends at a stop
       + Σ extra_s   of every restriction applying to s on L
 ```
 
-`length_m · 18 / (5 · v)` equals `length_m / (v / 3.6)`, the time in seconds
-at speed `v`. Since `length_m ≥ 1`, `w ≥ 1`.
-
-The leg's minimum running time is `W = Σ wᵢ`.
-
-Restriction applicability is defined in §8.2.
+- `length_m · 18 / (5 · v)` equals `length_m / (v / 3.6)`, the time in seconds
+  at speed `v`. Since `length_m ≥ 1`, `w ≥ 1`.
+- The leg's minimum running time is `W = Σ wᵢ`.
+- Restriction applicability is defined in §8.2.
 
 ### 4.3 Proportional timing of intermediate blocks
 
-Let leg `L` run from a call with departure `d` to the next call with arrival
-`a`, through sections `s₁ … sₙ` with minimum times `w₁ … wₙ`. Define
-`cumᵢ = Σ_{j ≤ i} wⱼ`, so `cum₀ = 0` and `cumₙ = W`. The boundary times are:
+Let leg `L` run from a call with stored departure `d` to the next call with
+stored arrival `a`, through sections `s₁ … sₙ` with minimum times `w₁ … wₙ`.
+Both times are always present, by §2.5. Define `cumᵢ = Σ_{j ≤ i} wⱼ`, so
+`cum₀ = 0` and `cumₙ = W`. The boundary times are:
 
 ```
 eᵢ = d + ⌊ cumᵢ · (a − d) / W ⌋        for i = 0 … n
@@ -224,37 +238,62 @@ Then:
 
 - `e₀ = d` and `eₙ = a` exactly.
 - Section `sᵢ` is entered at `t_in = e_{i−1}` and left at `t_out = eᵢ`.
-- The connection between `sᵢ` and `sᵢ₊₁` is passed at `eᵢ`.
-- The connection between the departure call and `s₁` is passed at `d`, and
-  the connection between `sₙ` and the arrival call at `a`.
+- A call is entered at `t_in` = effective `arr` and left at `t_out` =
+  effective `dep`.
+- Passage `i:c` occurs at the time element `i` is left, which is also the time
+  element `i+1` is entered.
 
-For a call, `t_in = arr` and `t_out = dep`. For the outbound train of a turnback
-at its first call, the inbound arrival is used (§7.2).
+**Modelled timing assumption.**
 
-**Modelled timing assumption.** Within a leg the train is assumed to use its
-running-time supplement in proportion to the minimum running time of each
-block. A real train with the same departure and arrival might run early and
-wait at an intermediate signal. It would then occupy the blocks at different
-times. Switchyard evaluates feasibility against the modelled trajectory only
-(§11).
+- Within a leg, the train is assumed to use its running-time supplement in
+  proportion to the minimum running time of each block.
+- A real train with the same departure and arrival might run early and wait
+  at an intermediate signal. It would then occupy the blocks at different
+  times.
+- Switchyard evaluates feasibility against the modelled trajectory only
+  (§11).
 
 ### 4.4 Traversal direction
 
-A linear element's orientation follows from the connections on each side.
+The direction of a traversal follows from the **ends** of the connections on
+each side of the element.
 
-- **Section.** Entering at end `a` means forward traversal; entering at end
-  `b` means reverse.
-  - The entry end is taken from the connection with the previous element.
-  - If that connection does not exist, the entry end is the opposite of the
-    exit end, taken from the connection with the next element.
-  - If neither connection exists, the orientation is **unknown** (§10).
-- **Station track.** Entry and exit ends are determined independently from
-  the two connections.
-  - The track is entered at its entry end and left through its exit end.
-  - A **reversal** is a stop whose entry end equals its exit end.
-  - If either end is unknown, the call is treated as a reversal.
-- **First and last calls.** The first call has no entry. The last call has no
-  exit. A turnback supplies the missing side (§7.3).
+- The **entry end** of element `i` is the end at which passage `(i−1):c`
+  joins it.
+- The **exit end** of element `i` is the end at which passage `i:c` joins it.
+- An end is **unknown** when the corresponding connection does not exist
+  (`PATH_DISCONNECTED`), or when the element is the first or last of the path.
+
+**Section.** A section is open line. A train cannot reverse on it, so a valid
+traversal enters at one end and leaves at the other.
+
+| Entry end | Exit end | Orientation |
+|---|---|---|
+| `a` | `b` or unknown | `ab` (forward) |
+| `b` | `a` or unknown | `ba` (reverse) |
+| unknown | `b` | `ab` |
+| unknown | `a` | `ba` |
+| `a` | `a`, or `b` and `b` | **contradictory**: `INVALID_SECTION_TRAVERSAL` |
+| unknown | unknown | **unknown**: `UNCHECKED_DIRECTION` (§10) |
+
+When both ends are known, both are used. A contradiction is never resolved by
+preferring one of them. A contradictory traversal has no direction, so
+`DIRECTION_NOT_PERMITTED` is not evaluated for it.
+
+**Station track.**
+
+- The entering movement is `ab` if the entry end is `a`, and `ba` if it is
+  `b`.
+- The leaving movement is `ab` if the exit end is `b`, and `ba` if it is `a`.
+- A call **reverses** when its entry end equals its exit end. This includes a
+  pass with equal ends, which is physically impossible and therefore fails
+  `MIN_REVERSAL`.
+- When either end of a **stop** is unknown, the stop is treated as reversing
+  (conservative).
+- A **pass** with an unknown end is not assumed to reverse. Its unknown end is
+  already reported as `UNCHECKED_CONNECTION`.
+- A first call has no entry end and a last call has no exit end. Turnback
+  endpoints are treated in §7.3.
 
 ---
 
@@ -269,23 +308,28 @@ A **visit** is one claim of one movement on one resource:
 - each connection passage claims each zone of the connection, one visit per
   zone.
 
-**Identity.** A visit is identified by `(train, position, resource)`. It is
-determined by the physical movement sequence, never by times.
+**Identity.** A visit is identified by `(train, position)`.
 
-- Visits are not merged because their intervals overlap or touch.
+- The identity is determined by the physical movement sequence, never by
+  times. The resource follows from the position.
+- Visits are never merged because their intervals overlap or touch.
 - Changing margins or times can never merge two visits or split one.
 
-**The only merge.** For a turnback, the inbound train's last call and the
-outbound train's first call form **one** visit (§7.2). This visit is
-identified by the inbound train's last call.
+**The only merge.** For a turnback whose two endpoints use the same track,
+the inbound train's last call and the outbound train's first call form **one**
+visit (§7.2). It is identified by the inbound train and the position of its
+last call.
 
 Consequences:
 
-- The arrival and departure of one stop are one element, and so one visit.
-  They cannot conflict with each other.
-- Consecutive connections of one movement never share a zone, because of
-  `structure.zone_spans_element`. Consecutive linear elements are different
-  resources, because of `structure.path_shape` and the connection rules.
+- The arrival and departure of one stop are one element, and therefore one
+  visit. They cannot conflict with each other.
+- Passages on opposite ends of one element never share a zone, because of
+  `structure.zone_spans_element`. Passages on the same end of a station
+  track, which happens when the train reverses there, may share a zone. They
+  are separate visits and are checked against each other.
+- Consecutive linear elements are different resources, because of
+  `structure.path_shape` and the connection rules.
 - A movement that returns to a resource later forms a separate visit and is
   checked against the earlier one (§6.4). This applies after a reversal and
   also on a circular route without reversal.
@@ -295,7 +339,7 @@ Consequences:
 | Visit | Blocking interval `B` |
 |---|---|
 | Linear element | `[t_in − r.approach_s, t_out + r.release_s)` |
-| Connection passage at time `t`, for each claimed zone | `[t − c.approach_s, t + c.release_s)` |
+| Passage at time `t`, for each claimed zone | `[t − c.approach_s, t + c.release_s)` |
 
 Here `r` is the section or station track, and `c` is the connection.
 
@@ -327,9 +371,12 @@ clear(p, q)  ⇔  B(p).end + gap(p, q) ≤ B(q).start   OR   B(q).end + gap(p, q
 
 | Case | `gap` |
 |---|---|
-| `r` is a section, and `p` and `q` traverse it in opposite orientations | `r.reversal_s` |
-| `r` is a section, and the orientation of `p` or `q` is unknown (§4.4) | `r.reversal_s` (conservative) |
+| `r` is a section, and `p` and `q` have opposite orientations | `r.reversal_s` |
+| `r` is a section, and the orientation of `p` or `q` is unknown or contradictory (§4.4) | `r.reversal_s` (conservative) |
 | Otherwise | `0` |
+
+Equivalently, each visit blocks `[B.start, B.end + gap)`. The pair is clear
+exactly when these two extended intervals are disjoint.
 
 A pair that is not clear is a **conflict**. Every pair of distinct visits on
 the same resource is evaluated, including two visits of the same train or
@@ -341,10 +388,10 @@ For a follower `F` behind a leader `L` on section `r`:
 
 - **Same direction** (same orientation):
   `F.t_in − L.t_out ≥ r.approach_s + r.release_s`.
-  The equivalent entry-to-entry headway is
-  `(L.t_out − L.t_in) + r.approach_s + r.release_s`.
-  The follower may enter a block only after the leader has cleared it, which
-  is fixed-block working.
+  - The equivalent entry-to-entry headway is
+    `(L.t_out − L.t_in) + r.approach_s + r.release_s`.
+  - The follower may enter a block only after the leader has cleared it,
+    which is fixed-block working.
 - **Opposing direction:**
   `F.t_in − L.t_out ≥ r.approach_s + r.release_s + r.reversal_s`.
 
@@ -366,26 +413,43 @@ first applicable row:
 |---|---|---|
 | 1 | Both visits belong to the same train, or to trains joined by turnbacks | `SELF_REOCCUPATION` |
 | 2 | Section, opposite orientations | `OPPOSING_MOVEMENT` |
-| 3 | Section, same orientation, and the order of `t_in` differs from the order of `t_out` | `INVALID_OVERTAKING` |
-| 4 | Section, same orientation or unknown orientation | `HEADWAY` |
+| 3 | Section, same orientation, and `(p.t_in − q.t_in) · (p.t_out − q.t_out) < 0` | `INVALID_OVERTAKING` |
+| 4 | Section, any other case (same orientation, or unknown or contradictory orientation) | `HEADWAY` |
 | 5 | Station track with a platform | `PLATFORM_OCCUPATION` |
 | 6 | Station track without a platform | `TRACK_OCCUPATION` |
 | 7 | Zone | `ROUTE_CONFLICT` |
 
+- Row 3 uses the derived `t_in` and `t_out` of the visits, not their blocking
+  intervals.
+- The kind describes the current circumstances. Retiming can change it, for
+  example from `HEADWAY` to `INVALID_OVERTAKING`. The conflict's identity
+  stays the same (§6.6).
+
 ### 6.5 Presentation order and deficit
 
-- The scheduled **first** visit of the pair is the one with the smaller
-  `(B.start, train id, position)`.
+- The **first** visit of the pair is the one that comes first in scheduled
+  order, by `(B.start, train id, position order)`.
 - The deficit is `deficit_s = B(first).end + gap − B(second).start`, which is
-  greater than 0. It is the delay to the second visit that would clear the
-  pair while keeping the order.
+  always greater than 0. It is the delay to the second visit that would clear
+  the pair while keeping the scheduled order.
+- Retiming can change which visit is first and therefore the deficit. Neither
+  is part of the conflict's identity.
 
 ### 6.6 Conflict identity
 
-A conflict's key is `(kind, resource kind, resource id, first visit identity,
-second visit identity)`. Keys do not change when the timetable is retimed
-without changing paths. Comparisons between revisions use keys to report
-conflicts as resolved, introduced or persisting.
+A conflict's identity depends only on the two visit identities and the
+resource, never on times or kind:
+
+```
+key = "<resource kind>/<resource id>/<train A>@<position A>/<train B>@<position B>"
+```
+
+`A` is the smaller of the two visit identities under `(train id, position
+order)`, regardless of which visit is scheduled first.
+
+Comparisons between revisions use keys to report conflicts as resolved,
+introduced or persisting. A conflict whose kind or scheduled order changed is
+**persisting**.
 
 ---
 
@@ -396,36 +460,54 @@ conflicts as resolved, introduced or persisting.
 The inbound and outbound trains of a turnback form one consist, so their stock
 types must be identical (`structure.turnback_stock`).
 
-### 7.2 Continuous occupation
+### 7.2 Endpoint events and occupation
 
 For turnback `T` with inbound train `I` and outbound train `O`:
 
-- `I`'s last call and `O`'s first call form one visit on `I`'s track, with
+- `I`'s last call has no stored `dep`, and `O`'s first call has no stored
+  `arr` (§2.5).
+- Their effective times are `I.arr` (arrival of `I`'s last call) and `O.dep`
+  (departure of `O`'s first call), for **both** calls (§4.1).
+- **Same track.** The two calls form one visit on that track, with
   `t_in = I.arr` and `t_out = O.dep`.
-- No other train can use the track in between without conflicting.
-- No self-conflict can arise between `I` and `O`.
+  - No other train can use the track in between without conflicting.
+  - No self-conflict can arise between `I` and `O`.
+- **Different tracks** (`TURNBACK_TRACK_MISMATCH`). Each call forms its own
+  visit on its own track, both with `t_in = I.arr` and `t_out = O.dep`.
+  Coverage stays conservative.
 
 ### 7.3 Turnback rules
+
+Each rule below uses the effective times. No rule is skipped because a stored
+time is `null`.
 
 | Code | Rule |
 |---|---|
 | `TURNBACK_TRACK_MISMATCH` | `O`'s first call must use the same station track as `I`'s last call. |
-| `MIN_TURNAROUND` | `O.dep − I.arr ≥ required`, where `required = k.min_turnaround_s`, or `max(k.min_turnaround_s, k.min_reversal_s)` when the consist leaves by the end it entered (a reversal, §4.4). |
-| `INVALID_INTERVAL` | Reported in addition when `O.dep < I.arr`. The merged visit then uses the envelope (§5.2). |
+| `MIN_TURNAROUND` | `O.dep − I.arr ≥ required`. `required = max(k.min_turnaround_s, k.min_reversal_s)` when the consist reverses, otherwise `k.min_turnaround_s`. |
+| `MIN_DWELL` | Checked once for each of the two calls, with that call's own `min_dwell_s`: `O.dep − I.arr ≥ min_dwell_s`. |
+| `INVALID_INTERVAL` | Reported once for the turnback when `O.dep < I.arr`. Its visit or visits use the envelope (§5.2). |
 
-On a track mismatch, coverage stays conservative:
+**Reversal.** The consist reverses when `I`'s entry end on its last track
+equals `O`'s exit end on its first track. It is treated as reversing in two
+cases:
 
-- `I` occupies its own track over `[I.arr, O.dep)`;
-- `O` occupies its own track over `[I.arr, O.dep)`.
+- either end is unknown;
+- the tracks differ.
 
-These are two visits, each with that interval and its track's margins.
+`MIN_REVERSAL` (§9.3) does not apply separately to turnback endpoints. Their
+reversal requirement is part of `MIN_TURNAROUND`.
+
+**Direction.** `DIRECTION_NOT_PERMITTED` checks `I`'s entering movement at its
+last call and `O`'s leaving movement at its first call.
 
 ### 7.4 Turnbacks and delays
 
-- A delay can reference only an event that exists (`structure.delay_event`).
-  With a turnback, `I`'s last departure and `O`'s first arrival do not exist.
-  Adding a turnback over a delay that references either event is therefore
-  rejected unless the same edit batch removes or changes the delay.
+- A delay can reference only an event that is stored
+  (`structure.delay_event`). With a turnback, `I`'s last departure and `O`'s
+  first arrival are not stored. Adding a turnback over a delay that references
+  either event is therefore rejected unless the same edit batch removes or
+  changes the delay.
 - Removing a turnback restores the elided events, conservatively:
   `I.last.dep := O.first.dep` and `O.first.arr := I.last.arr`.
 - Delays never transfer between trains. The consequence of a delay to `I` for
@@ -440,7 +522,8 @@ These are two visits, each with that interval and its track's margins.
 A closure of resource `r` over window `[ws, we)` is violated by every visit to
 `r` whose blocking interval intersects the window (`CLOSED_RESOURCE`).
 
-A closed resource remains in conflict detection.
+- A closed resource remains in conflict detection.
+- A merged turnback visit is reported against the inbound train.
 
 ### 8.2 Speed restrictions
 
@@ -450,19 +533,23 @@ both of these hold:
 - `L` traverses `s`;
 - `L`'s span intersects `[ws, we)`.
 
-The span of a leg with departure `d` and arrival `a` is `[d, a)`. If
-`a ≤ d`, the span is `[a, max(d, a + 1))`.
+The span of a leg with departure `d` and arrival `a` is:
+
+- `[d, a)` when `a > d`;
+- `[a, max(d, a + 1))` otherwise.
+
+When several restrictions apply to `s` on `L`, every one of them contributes
+to §4.2: the lowest speed counts, and all extras are added.
 
 An applying restriction changes `w` for `s` (§4.2), and therefore both the
-leg's minimum running time and the proportional timing (§4.3).
-
-Applicability depends only on stored call times, never on derived times, so
-there is no circularity.
+leg's minimum running time and the proportional timing (§4.3). Applicability
+depends only on stored call times, never on derived times, so there is no
+circularity.
 
 ### 8.3 Delays
 
 A delay `(train, call, event, not_before)` requires the referenced event's
-time to be at least `not_before` (`BEFORE_RELEASE`).
+stored time to be at least `not_before` (`BEFORE_RELEASE`).
 
 Injecting a delay into a timetable is an edit batch that both adds the delay
 and moves the train.
@@ -476,7 +563,8 @@ and moves the train.
 | Code | Rule |
 |---|---|
 | `PATH_DISCONNECTED` | A connection must exist between consecutive elements. |
-| `DIRECTION_NOT_PERMITTED` | Each traversal must be permitted by the element's `directions`. For a station track, both the entering movement and the leaving movement are checked. |
+| `INVALID_SECTION_TRAVERSAL` | A section must not be entered and left through the same end (§4.4). |
+| `DIRECTION_NOT_PERMITTED` | Each traversal with a known direction must be permitted by the element's `directions`. For a station track, the entering and leaving movements are checked, and one finding is reported if either fails. |
 | `TRAIN_TOO_LONG` | At every stop (passenger or operational), `k.length_m ≤ track.usable_length_m`. Passes are exempt. |
 | `PLATFORM_REQUIRED` | Every passenger stop must be at a track with a platform. |
 | `PLATFORM_TOO_SHORT` | At every passenger stop, `k.length_m ≤ platform.length_m`. |
@@ -492,25 +580,28 @@ that are long enough.
 
 `INVALID_INTERVAL` is reported in each of these cases:
 
-- a section visit with `t_out ≤ t_in`;
-- a stop with `dep < arr`;
-- a first call or last call with `dep < arr`;
-- a turnback with `O.dep < I.arr`.
+| Case | Deficit |
+|---|---|
+| a section visit with `t_out ≤ t_in` | `t_in − t_out + 1` |
+| a call that is not a turnback endpoint, with effective `dep < arr` | `arr − dep` |
+| a turnback with `O.dep < I.arr` | `I.arr − O.dep` |
 
 ### 9.3 Precedences
 
 Each timing rule is a precedence `(from event, to event, minimum lag)` over
-event identities `(train, call id, arr | dep)`. `zero` is a virtual event at
-time 0. A precedence is violated when `time(to) − time(from) < lag`, and its
-deficit is the difference.
+event identities `(train, call id, arr | dep)`, using effective times. `zero` is
+a virtual event at time 0.
 
-| Code | From | To | Lag |
-|---|---|---|---|
-| `MIN_RUNNING_TIME` | departure of call *k* | arrival of call *k+1* | `W` of the leg (§4.2) |
-| `MIN_DWELL` | arrival of a stop | departure of the same stop | `min_dwell_s` |
-| `MIN_REVERSAL` | arrival of a reversing stop | departure of the same stop | `k.min_reversal_s` |
-| `MIN_TURNAROUND` | `I` last arrival | `O` first departure | see §7.3 |
-| `BEFORE_RELEASE` | `zero` | the delayed event | `not_before` |
+A precedence is violated when `time(to) − time(from) < lag`. Its deficit is
+`lag − (time(to) − time(from))`.
+
+| Code | From | To | Lag | Applies to |
+|---|---|---|---|---|
+| `MIN_RUNNING_TIME` | departure of call *k* | arrival of call *k+1* | `W` of the leg (§4.2) | every leg |
+| `MIN_DWELL` | arrival of a stop | departure of the same stop | the call's `min_dwell_s` | every stop, including first and last calls (preparation and release) and both turnback endpoints (§7.3) |
+| `MIN_REVERSAL` | arrival of a reversing call | departure of the same call | `k.min_reversal_s` | every call except the first and last calls of a path (§4.4) |
+| `MIN_TURNAROUND` | `I` last arrival | `O` first departure | §7.3 | every turnback |
+| `BEFORE_RELEASE` | `zero` | the delayed event | `not_before` | every delay |
 
 ---
 
@@ -520,13 +611,13 @@ Every path element produces at least one visit (§5.2). Two situations
 prevent complete evaluation. Each is reported as an explicit coverage item,
 never silently skipped:
 
-| Item | Cause | Conservative treatment |
-|---|---|---|
-| `UNCHECKED_CONNECTION` | Consecutive elements have no connection (`PATH_DISCONNECTED`), so the zones the movement would cross are unknown. | No zone visits are produced for that boundary. |
-| `UNCHECKED_DIRECTION` | A section's orientation is unknown (§4.4). | `gap = reversal_s` against all other visits (§6.1). `DIRECTION_NOT_PERMITTED` is not evaluated for that element. |
+| Item | Position | Cause | Conservative treatment |
+|---|---|---|---|
+| `UNCHECKED_CONNECTION` | `i:c` | Elements `i` and `i+1` have no connection (`PATH_DISCONNECTED`), so the zones the movement would cross are unknown. | No zone visits are produced for that passage. Adjacent stops are treated as reversing (§4.4). |
+| `UNCHECKED_DIRECTION` | `i` | The orientation of section `i` is unknown (§4.4). | `gap = reversal_s` against all other visits (§6.1). `DIRECTION_NOT_PERMITTED` is not evaluated for that element. |
 
-The coverage report lists, for each train, the number of path elements, the
-number of visits produced and every coverage item.
+A contradictory section traversal is evaluated and reported as a finding
+(`INVALID_SECTION_TRAVERSAL`), not as a coverage item.
 
 ---
 
@@ -565,3 +656,69 @@ It does **not** mean:
 - Outputs are sorted by explicit keys, never by hash or insertion order.
 - The same document always produces byte-identical validation output from
   the same engine version.
+
+---
+
+## 13. Result format
+
+The engine and the reference checker both produce this JSON object, and the
+two outputs must be equal. The engine's report adds metadata and human-readable
+messages around it.
+
+```
+{
+  "verdict":   "FEASIBLE" | "CONFLICTED" | "INCOMPLETE",
+  "conflicts": [Conflict, …],
+  "findings":  [Finding, …],
+  "coverage":  [CoverageItem, …]
+}
+```
+
+**Conflict**
+
+```
+{"key": str, "kind": str,
+ "resource": {"kind": "section" | "station_track" | "zone", "id": str},
+ "first":  {"train": str, "position": str},  "first_interval":  [start, end],
+ "second": {"train": str, "position": str},  "second_interval": [start, end],
+ "gap_s": int, "deficit_s": int}
+```
+
+- `first` and `second` follow the presentation order (§6.5).
+- The intervals are the blocking intervals `B`.
+
+**Finding**
+
+```
+{"code": str, "train": str | null, "position": str | null,
+ "event": "arr" | "dep" | null, "ref": str | null, "deficit_s": int | null}
+```
+
+Each finding is identified by `(code, train, position, event, ref)`:
+
+| Code | `train`, `position` | `event` | `ref` | `deficit_s` |
+|---|---|---|---|---|
+| `PATH_DISCONNECTED` | train, `i:c` | – | – | – |
+| `INVALID_SECTION_TRAVERSAL`, `DIRECTION_NOT_PERMITTED` | train, element | – | – | – |
+| `TRAIN_TOO_LONG`, `PLATFORM_TOO_SHORT` | train, call | – | – | excess length in metres |
+| `PLATFORM_REQUIRED` | train, call | – | – | – |
+| `INVALID_INTERVAL` | train, element (for a turnback: the inbound train and its last call) | – | turnback id or – | §9.2 |
+| `MIN_RUNNING_TIME` | train, departure call of the leg | – | – | §9.3 |
+| `MIN_DWELL`, `MIN_REVERSAL` | train, call | – | – | §9.3 |
+| `MIN_TURNAROUND`, `TURNBACK_TRACK_MISMATCH` | inbound train, its last call | – | turnback id | §9.3, or – for a mismatch |
+| `CLOSED_RESOURCE` | train, visit position | – | closure id | – |
+| `OUTSIDE_HORIZON` | train, call | `arr` or `dep` | – | – |
+| `BEFORE_RELEASE` | train, call | the delayed event | delay id | §9.3 |
+
+**CoverageItem**
+
+```
+{"code": "UNCHECKED_CONNECTION" | "UNCHECKED_DIRECTION", "train": str, "position": str}
+```
+
+**Ordering.**
+
+- Conflicts are sorted by `key`.
+- Findings are sorted by `(code, train, position order, event, ref)`.
+- Coverage items are sorted by `(code, train, position order)`.
+- `null` sorts before any value.
