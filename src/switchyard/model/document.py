@@ -3,6 +3,11 @@
 ``parse_document`` runs the four validation layers of docs/rules.md §2 in
 order (JSON, format, schema, structure) and stops at the first failing
 layer, reporting every issue of that layer.
+
+Ownership: validation works on a private copy of its input, so the caller's
+data is never retained or modified. The resulting ``Scenario`` is deeply
+immutable. ``document_data`` returns a new plain-JSON structure owned by the
+caller.
 """
 
 from __future__ import annotations
@@ -12,6 +17,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from switchyard.model.canonical import canonical_bytes, parse_strict, pretty_bytes, sha256_hex
+from switchyard.model.frozen import owned_copy
 from switchyard.model.issues import InvalidDocument, Issue, json_pointer
 from switchyard.model.schema import FORMAT_NAME, FORMAT_VERSION, Scenario
 from switchyard.model.structure import check_structure
@@ -25,10 +31,13 @@ def parse_document(data: bytes) -> Scenario:
 
 
 def validate_data(raw: dict[str, Any]) -> Scenario:
-    """Validate already strictly parsed JSON data (format, schema, structure)."""
+    """Validate already strictly parsed JSON data (format, schema, structure).
+
+    ``raw`` is read but never modified or retained.
+    """
     _check_format(raw)
     try:
-        scenario = Scenario.model_validate(raw, strict=True)
+        scenario = Scenario.model_validate(owned_copy(raw), strict=True)
     except ValidationError as exc:
         raise InvalidDocument(_schema_issues(exc, raw)) from None
     issues = check_structure(scenario)
@@ -38,8 +47,11 @@ def validate_data(raw: dict[str, Any]) -> Scenario:
 
 
 def document_data(scenario: Scenario) -> dict[str, Any]:
-    """The document as plain JSON data."""
-    return scenario.model_dump(mode="python")
+    """The document as new plain JSON data (dicts, lists, str, int, None).
+
+    The result is owned by the caller and shares nothing with ``scenario``.
+    """
+    return scenario.model_dump(mode="json")
 
 
 def document_bytes(scenario: Scenario) -> bytes:

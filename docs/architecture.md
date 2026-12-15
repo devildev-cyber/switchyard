@@ -155,7 +155,32 @@ default JSON decoding pre-parse the body. The API and CLI therefore accept
 exactly the same inputs. A shared test corpus of malformed documents is run
 through both entry points.
 
-### 3.3 Versioning
+### 3.3 Ownership and immutability
+
+A validated `Scenario` is deeply immutable:
+
+- every model is frozen;
+- every sequence (paths, connection ends and zones, corridor points) is a
+  tuple;
+- every id-keyed collection is a `FrozenDict`, a `dict` subclass that rejects
+  all mutation.
+
+The copy boundaries are explicit:
+
+| Boundary | Rule |
+|---|---|
+| Into the model | `validate_data` and `parse_document` validate a private deep copy of their input. The caller's data is never modified and never retained. |
+| Out of the model | `document_data` returns new plain JSON data owned by the caller. Changing it never affects the scenario. |
+| Between components | A `Scenario` is shared by reference. No component copies it defensively, and none can change it. |
+| Derived data | The engine compiles a scenario into its own private structures and never writes back. Results derived from a scenario may be cached by its document hash. |
+
+An edit never changes a scenario in place. It produces new plain data from
+`document_data`, applies its operations to that data and validates the result
+into a new `Scenario`. Regression tests check that validation leaves its input
+and the input's hash unchanged, that every container reachable from a
+scenario is immutable, and that the engine does not change a scenario's hash.
+
+### 3.4 Versioning
 
 `format_version` identifies the document schema. A reader migrates older
 versions on load, using pure functions from version *n* to *n + 1*. Writers

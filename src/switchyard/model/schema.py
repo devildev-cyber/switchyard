@@ -2,13 +2,19 @@
 
 Every field is required; optional values are an explicit null. Unknown
 fields are rejected and no value is coerced. See docs/scenario-format.md.
+
+Validated documents are deeply immutable: models are frozen, sequences are
+tuples and mappings are ``FrozenDict`` (see ``switchyard.model.frozen``).
 """
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from collections.abc import Mapping
+from typing import Annotated, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+
+from switchyard.model.frozen import freeze_mapping
 
 FORMAT_NAME = "switchyard.scenario"
 FORMAT_VERSION = 1
@@ -27,6 +33,11 @@ LengthM = Annotated[int, Field(ge=1, le=1_000_000)]
 SpeedKmh = Annotated[int, Field(ge=1, le=500)]
 ChainageM = Annotated[int, Field(ge=0, le=10_000_000)]
 Coordinate = Annotated[int, Field(ge=-1_000_000, le=1_000_000)]
+
+_V = TypeVar("_V")
+
+# An immutable mapping from identifiers to values.
+IdMap = Annotated[Mapping[Id, _V], AfterValidator(freeze_mapping)]
 
 Directions = Literal["ab", "ba", "both"]
 End = Literal["a", "b"]
@@ -98,8 +109,8 @@ class ElementEnd(_Strict):
 
 class Connection(_Strict):
     location: Id
-    ends: Annotated[list[ElementEnd], Field(min_length=2, max_length=2)]
-    zones: list[Id]
+    ends: Annotated[tuple[ElementEnd, ...], Field(min_length=2, max_length=2)]
+    zones: tuple[Id, ...]
     approach_s: Margin
     release_s: Margin
 
@@ -111,16 +122,16 @@ class CorridorPoint(_Strict):
 
 class Corridor(_Strict):
     name: Text
-    points: list[CorridorPoint]
+    points: tuple[CorridorPoint, ...]
 
 
 class Infrastructure(_Strict):
-    locations: dict[Id, Location]
-    station_tracks: dict[Id, StationTrack]
-    sections: dict[Id, Section]
-    zones: dict[Id, Zone]
-    connections: dict[Id, Connection]
-    corridors: dict[Id, Corridor]
+    locations: IdMap[Location]
+    station_tracks: IdMap[StationTrack]
+    sections: IdMap[Section]
+    zones: IdMap[Zone]
+    connections: IdMap[Connection]
+    corridors: IdMap[Corridor]
 
 
 # --- rolling stock and services ----------------------------------------------
@@ -158,7 +169,7 @@ class Train(_Strict):
     headcode: Text
     category: TrainCategory
     stock: Id
-    path: list[PathElement]
+    path: tuple[PathElement, ...]
 
     def calls(self) -> list[tuple[int, CallElement]]:
         """Calls with their path positions, in path order."""
@@ -221,7 +232,7 @@ class Scenario(_Strict):
     format_version: Literal[1]
     horizon: Horizon
     infrastructure: Infrastructure
-    stock_types: dict[Id, StockType]
-    trains: dict[Id, Train]
-    turnbacks: dict[Id, Turnback]
-    disruptions: dict[Id, Disruption]
+    stock_types: IdMap[StockType]
+    trains: IdMap[Train]
+    turnbacks: IdMap[Turnback]
+    disruptions: IdMap[Disruption]
