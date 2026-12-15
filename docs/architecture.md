@@ -34,6 +34,8 @@ format is defined in [scenario-format.md](scenario-format.md).
 │ switchyard.engine  derived times, visits, rule evaluation, conflict detection  │
 │ switchyard.verify  independent reference checker (imports model only)          │
 │ switchyard.synth   deterministic synthetic regional networks                   │
+│ switchyard.edit    edit batches, track and route alternatives                  │
+│ switchyard.compare comparison of two documents and their results               │
 └────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -45,8 +47,10 @@ Layering is enforced by a test that inspects imports.
 - `engine` and `synth` may import `model`.
 - `verify` may import **only** `model` and the standard library. It must stay
   an independent implementation of [rules.md](rules.md).
-- `store` may import `model` and `engine`.
-- `api` and `cli` may import anything below them.
+- `edit` and `compare` may import `model` and `engine`.
+- `store` may import `model`, `engine` and `edit`.
+- `api` may import every package except `verify`, plus FastAPI, Starlette
+  and uvicorn. `cli` may import anything.
 - Nothing in the domain imports `store`, `api` or `cli`.
 
 The domain layer is usable and testable without the server or the browser.
@@ -223,16 +227,20 @@ The validation report is deterministic and sorted. Its core is the result
 object defined in [rules.md §13](rules.md#13-result-format):
 
 - the verdict;
-- conflicts, each identified by a key built from the resource and the two
-  visit identities, independent of times and scheduled order;
+- conflicts, each identified by a key built from the resource, the two trains
+  and their occurrence numbers on it, independent of times, path positions
+  and scheduled order ([rules.md §6.6](rules.md#66-conflict-identity));
 - per-train findings;
 - coverage items.
 
 The reference checker produces the same core object, and the two are compared
 for equality. The engine's report adds the document hash, the engine and
-rules versions and a human-readable message for each item. Derived element
-times for drawing are exposed by the compiled scenario and are added to the
-API's view geometry in M5.
+rules versions and, for each item, a human-readable message and the services
+it concerns: both trains of a merged turnback occupation.
+
+`switchyard.engine.views` turns the compiled scenario and the result into
+drawing geometry: train lines and blocking times along a corridor, and
+occupation bars per resource (§7.2). The frontend only maps it to pixels.
 
 ---
 
@@ -346,36 +354,104 @@ Any two revisions can be compared, including revisions of different scenarios
 
 ## 6. Local API
 
-FastAPI serves the API and the built frontend on `127.0.0.1` only.
+`switchyard serve DB [--port 8765] [--no-browser]` serves the API and the built
+workbench on `127.0.0.1` only. The store file is created if missing.
+
+All paths below start with `/api`; `{s}` is a scenario id and `{r}` a revision.
 
 | Endpoint | Purpose |
 |---|---|
-| `GET/POST /api/scenarios` | List scenarios, or create one from an import or a synthetic sample |
-| `POST /api/scenarios/{id}/branch` | Branch from a revision |
-| `GET /api/scenarios/{id}/revisions` | History, and the undo and redo state |
-| `GET …/revisions/{rev}/document` | Canonical document. Immutable; the ETag is the hash. |
-| `GET …/revisions/{rev}/validation` | Validation report |
-| `POST /api/scenarios/{id}/edits` | Commit an edit batch |
-| `POST /api/scenarios/{id}/edits:preview` | Validate a batch without committing |
-| `POST /api/scenarios/{id}/undo`, `/redo` | Undo or redo, with `base_rev` |
-| `GET …/views/time-distance`, `…/views/occupation` | Drawing geometry computed by the engine |
-| `GET …/options/tracks`, `…/options/paths` | Permitted track and path alternatives |
-| `GET /api/compare?a=…&b=…` | Comparison report |
-| `GET …/export.{json,csv,html}` | Exports |
+| `GET /meta` | Engine, rules, format and store schema versions |
+| `GET /scenarios` | List scenarios with their heads, origins and undo and redo state |
+| `POST /scenarios` | Create a scenario from a document or a synthetic sample. `201` |
+| `GET /scenarios/{s}`, `PATCH /scenarios/{s}` | Read, or rename (no revision) |
+| `POST /scenarios/{s}/branch` | Branch from a revision (`rev`, or the head when null). `201` |
+| `GET /scenarios/{s}/revisions` | History, with the undo and redo targets |
+| `GET …/revisions/{r}/document` | Canonical document. The ETag is its hash; `If-None-Match` gives `304` |
+| `GET …/revisions/{r}/batch` | The edit batch recorded with an edit revision |
+| `GET …/revisions/{r}/validation` | Validation report (§4.2), cached by document hash |
+| `GET …/revisions/{r}/views/time-distance?corridor=` | Train lines, blocking times, disruptions and conflicts along a corridor |
+| `GET …/revisions/{r}/views/occupation?kind=&location=` | Occupation bars per resource, with margins and conflicts |
+| `GET …/revisions/{r}/options/tracks?train=&call=` | Track alternatives for a call ([edits.md §4](edits.md#4-editing-alternatives)) |
+| `GET …/revisions/{r}/options/paths?train=&from_call=&to_call=[&limit=]` | Route alternatives between two calls |
+| `POST /scenarios/{s}/edits` | Commit an edit batch with `base_rev`. `201` |
+| `POST /scenarios/{s}/edits:preview[?corridor=]` | Run the commit pipeline without writing |
+| `POST /scenarios/{s}/undo`, `/redo` | Undo or redo, with `base_rev`. `201` |
+| `GET /compare?a=&a_rev=&b=&b_rev=` | Comparison report of any two revisions |
 
-Errors use RFC 9457 problem details with `errors[] {pointer, code, message}`.
-TypeScript types are generated from the OpenAPI schema and kept in the
-repository. A test fails if they are out of date.
+Exports are added in M7.
+
+**Revision-addressed responses** (documents, reports, views, options and
+comparisons) never change and are sent with an immutable cache policy. Every
+other response is `no-store`.
+
+**Request bodies** are read raw and parsed by the parser that reads scenario
+documents, so the API accepts exactly what the command line accepts: duplicate
+keys, floats, non-NFC strings and unknown fields are rejected, and no value is
+coerced. A document imported through `POST /scenarios` is validated like
+`switchyard check`; its error pointers start with `/source/document`.
+
+**Commits.** Edits, undo and redo answer with the committed revision and then
+the outcome of validating it, separately:
+
+```json
+{
+  "committed": {"scenario_id": 1, "rev": 4, "kind": "edit", "document_hash": "…"},
+  "validation": {"status": "ok", "report": {"verdict": "CONFLICTED", "…": "…"}}
+}
+```
+
+If validation fails after the commit, the response is still `201`, with
+`"validation": {"status": "failed", "detail": "…"}`. The revision is stored and
+is the new head.
+
+**Previews.** `edits:preview` runs the same pipeline as a commit and rejects
+the same batches. It returns the resulting document hash, its validation
+report, the comparison with the base revision and, with `?corridor=`, the
+time-distance view of the result.
+
+**Problems.** Errors are RFC 9457 problem details (`application/problem+json`):
+
+```json
+{
+  "type": "urn:switchyard:problem:edit-rejected",
+  "title": "Edit rejected",
+  "status": 422,
+  "detail": "the batch was not applied: …",
+  "errors": [{"code": "edit.unknown_call", "pointer": "/operations/1/call",
+              "parameter": null, "message": "…"}],
+  "layer": "operation"
+}
+```
+
+| Status | Problem types |
+|---|---|
+| `401` | `token-required` |
+| `404` | `not-found` (scenario, revision, corridor, location, batch) |
+| `409` | `stale-revision` (with `head_rev`), `nothing-to-undo`, `nothing-to-redo` |
+| `413` | `too-large` |
+| `415` | `json-required` |
+| `421` | `host-not-allowed` |
+| `422` | `invalid-request`, `invalid-document`, `edit-rejected` (with `layer`), `no-op-edit`, `invalid-parameter`, `invalid-option-request` |
+| `500` | `store-corrupt`, `internal-error` |
+
+**Types.** `scripts/gen_api.py` writes the OpenAPI document and the TypeScript
+types generated from it to `frontend/src/api/`. A test fails if either is out
+of date. The request schemas in the OpenAPI document describe the bodies; they
+are not used to parse them.
 
 **Local security.**
 
 - The server binds to `127.0.0.1`.
-- It rejects any `Host` that is not a loopback name, which defeats DNS
-  rebinding.
-- It sends no CORS headers.
-- Every `/api` request must carry a random token for the current launch. The
-  server embeds the token in the served page.
-- Writes must have `Content-Type: application/json`.
+- It rejects any `Host` that is not a loopback name (`127.0.0.1`,
+  `localhost`, `[::1]`), which defeats DNS rebinding.
+- Every request except for the page and its assets must carry
+  `X-Switchyard-Token`, a random token created at each launch. The server
+  embeds it in the page it serves. A cross-origin page cannot send this
+  header without a CORS preflight, and the server sends no CORS headers.
+- Writes must be `application/json`, which a plain HTML form cannot send.
+- The page is served with a restrictive Content Security Policy and may not
+  be framed. No interactive API documentation is served.
 
 ---
 
@@ -478,8 +554,8 @@ names the current head. A rejected batch exits with status 1. When `db edit`
 commits but validation then fails, it says so and still exits 0: the revision
 is stored.
 
-The local server (`switchyard serve`) is described in §6. Export is added in
-M7.
+`switchyard serve DB [--port N] [--no-browser]` runs the local server (§6).
+Export is added in M7.
 
 ---
 
@@ -531,7 +607,8 @@ instances.
 - Runtime dependencies are added only when used:
   - `pydantic` from the document model onward;
   - `fastapi` and `uvicorn` (without `[standard]` extras) with the API.
-- Development tools: `pytest`, `hypothesis`, `ruff` and `mypy`.
+- Development tools: `pytest`, `hypothesis`, `ruff`, `mypy`, and `httpx2`
+  for the API tests.
 - Prebuilt binary wheels, such as `pydantic-core`, are acceptable. No
   dependency is compiled at installation.
 
@@ -615,6 +692,8 @@ Not part of the first release:
 - A conflict zone is local to one end of each element. A conflict area that
   spans both ends of one element cannot be represented
   ([rules.md §3](rules.md#3-infrastructure-model)).
+- The launch token protects the API from web pages, not from other programs
+  run by the same user, which can read the served page.
 - Conflict keys follow resource occurrences. A path edit that adds or removes
   an earlier visit of the same train to the same resource renumbers that
   resource's later occurrences, so a comparison across it may report a

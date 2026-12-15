@@ -32,11 +32,16 @@ Switchyard is in early development. These parts work:
 - an independent reference checker, written separately from the engine from
   the rules text, whose results must match the engine's exactly;
 - a deterministic synthetic regional network;
-- the command-line tools `generate`, `check`, `canonicalize`, `validate` and
-  `verify`.
+- atomic edit batches, track and route alternatives, and scenario comparison;
+- a scenario store with immutable revisions, branches, persistent undo and
+  redo, and rejection of edits based on a stale revision;
+- a local HTTP API with view geometry for the workbench and generated
+  TypeScript types;
+- the command-line tools `generate`, `check`, `canonicalize`, `validate`,
+  `verify`, `apply`, `diff`, `db` and `serve`.
 
-Edit operations, the scenario store, the local API and the browser workbench
-are next. See [docs/architecture.md §11](docs/architecture.md#11-development-plan).
+The browser workbench is next. See
+[docs/architecture.md §11](docs/architecture.md#11-development-plan).
 
 ## Requirements
 
@@ -68,6 +73,32 @@ uv run switchyard verify regional.json     # engine against the reference checke
 for one that could not be fully evaluated. `verify` exits with 0 when the
 engine and the reference checker agree and 5 when they do not.
 
+## Editing a stored scenario
+
+A store file holds scenarios and their full revision history.
+
+```sh
+uv run switchyard db work.sqlite3 import regional.json --name "Regional"
+uv run switchyard db work.sqlite3 edit 1 hold.json     # an edit batch with base_rev
+uv run switchyard db work.sqlite3 log 1
+uv run switchyard db work.sqlite3 undo 1 --base-rev 2
+uv run switchyard db work.sqlite3 branch 1 --name "Repair B"
+```
+
+[docs/edits.md](docs/edits.md) describes edit batches. A batch based on a
+revision that is no longer the head is refused with exit status 6.
+
+## The local server
+
+```sh
+uv run switchyard serve work.sqlite3
+```
+
+This serves the workbench and its API on `http://127.0.0.1:8765/`. API
+requests carry a token that the server creates at launch and embeds in the
+page. [docs/architecture.md §6](docs/architecture.md#6-local-api) lists the
+endpoints.
+
 ## The synthetic regional network
 
 `switchyard generate regional` writes a complete scenario:
@@ -92,6 +123,7 @@ running times, and a given seed always produces byte-identical output.
 scripts/install-node.sh   # once, for the frontend
 scripts/check.sh          # every linter, type checker and test suite
 uv run python scripts/benchmark.py   # validation timings
+uv run python scripts/gen_api.py     # after an API change: OpenAPI and TypeScript types
 ```
 
 | Path | Contents |
@@ -100,6 +132,10 @@ uv run python scripts/benchmark.py   # validation timings
 | `src/switchyard/engine` | Validation engine |
 | `src/switchyard/verify` | Independent reference checker |
 | `src/switchyard/synth` | Synthetic scenario generator |
+| `src/switchyard/edit` | Edit batches and editing alternatives |
+| `src/switchyard/compare` | Scenario comparison |
+| `src/switchyard/store` | SQLite scenario store |
+| `src/switchyard/api` | Local HTTP API and server |
 | `src/switchyard/cli.py` | Command-line interface |
 | `frontend/` | React and TypeScript workbench (Vite) |
 | `tests/` | Test suite |
